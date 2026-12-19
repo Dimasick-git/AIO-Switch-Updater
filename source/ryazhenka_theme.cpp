@@ -88,7 +88,7 @@ void writePaletteInto(brls::Theme* t, const Palette& p) {
     t->tableEvenBackgroundColor = col(p.surface);
     t->tableBodyTextColor       = col(p.textDim);
 
-    t->dropdownBackgroundColor = colA(p.bg, 230);
+    t->dropdownBackgroundColor = colA(p.bg, 245);
 
     t->nextStageBulletColor = col(p.textDim);
 
@@ -107,7 +107,7 @@ void writePaletteInto(brls::Theme* t, const Palette& p) {
     t->buttonRegularBorderColor             = col(p.separator);
 
     t->dialogColor                = col(p.surface);
-    t->dialogBackdrop             = nvgRGBA(0, 0, 0, 100);
+    t->dialogBackdrop             = nvgRGBA(0, 0, 0, 154);
     t->dialogButtonColor          = col(p.accent);
     t->dialogButtonSeparatorColor = col(p.separator);
 

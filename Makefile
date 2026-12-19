@@ -167,17 +167,7 @@ $(ROMFS):
 # @$(MAKE) -C $(CURDIR)/aiosu-forwarder -f $(CURDIR)/aiosu-forwarder/Makefile
 	@cp $(CURDIR)/aiosu-forwarder/aiosu-forwarder.nro $(CURDIR)/$(ROMFS)/aiosu-forwarder.nro
 
-# Inject the layer boundary into a build-local copy of pinned Borealis.
-# Keep the upstream submodule unchanged and fail if its draw loop changes.
-$(BUILD)/application.cpp: $(BOREALIS_PATH)/library/lib/application.cpp Makefile
-	@mkdir -p $(BUILD)
-	@echo 'struct NVGcontext; void drawUpdaterGlass(NVGcontext*,int,int,float,float,bool); void releaseUpdaterGlass();' > $@.tmp
-	@sed -e '/view->frame(\&frameContext);/i\        if (i + 1 == viewsToDraw.size()) drawUpdaterGlass(Application::vg, Application::windowWidth, Application::windowHeight, frameContext.pixelRatio, Application::windowScale, i != 0);' \
-	     -e '/Application::clear();/a\    releaseUpdaterGlass();' $< >> $@.tmp
-	@grep -q 'drawUpdaterGlass(Application::vg' $@.tmp && grep -q '^    releaseUpdaterGlass();' $@.tmp
-	@mv $@.tmp $@
-
-$(BUILD): $(ROMFS) $(BUILD)/application.cpp
+$(BUILD): $(ROMFS)
 	@[ -d $@ ] || mkdir -p $@
 	@MSYS2_ARG_CONV_EXCL="-D;$(MSYS2_ARG_CONV_EXCL)" $(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 

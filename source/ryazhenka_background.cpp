@@ -82,6 +82,9 @@ void WaveBackground::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
     if (!g_enabled)
         return;  // flat palette wash only
 
+    // Blur the procedural sources in the same NanoVG frame. In album mode
+    // the driver may not have room for a second framebuffer or flush.
+    const float blur = static_cast<float>(theme::blurStrength());
     // Broad, low-contrast pools of theme colour behind the glass.
     for (int i=0; i<2; ++i) {
         const float cx = fx + w * (i ? .88f : .14f) + std::sin(phase_ * .28f) * 36;
@@ -89,7 +92,7 @@ void WaveBackground::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
         const auto& tint = i ? pal.waveB : pal.waveA;
         nvgBeginPath(vg);
         nvgRect(vg, fx, fy, w, h);
-        nvgFillPaint(vg, nvgRadialGradient(vg, cx, cy, 5, h*.59f, col(tint,51), col(tint,0)));
+        nvgFillPaint(vg, nvgRadialGradient(vg, cx, cy, 5, h*(.42f + .024f*blur), col(tint,51), col(tint,0)));
         nvgFill(vg);
     }
 
@@ -109,19 +112,28 @@ void WaveBackground::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
 
     for (const auto& L : layers) {
         const float baseY = fy + h * L.yFrac;
-        nvgBeginPath(vg);
-        nvgMoveTo(vg, fx, fy + h);
-        for (float px = 0.0f; px <= w; px += 24.0f) {
-            const float yy = baseY + std::sin((px / L.len) * kTwoPi + phase_ * L.speed) * L.amp;
-            nvgLineTo(vg, fx + px, yy);
-        }
-        nvgLineTo(vg, fx + w, fy + h);
-        nvgClosePath(vg);
-
+        // Convolve the moving edge with a small binomial kernel.
+        // This keeps the text and controls sharp without touching GL state.
+        constexpr float weights[] = {1.f/16, 4.f/16, 6.f/16, 4.f/16, 1.f/16};
+        const int taps = blur > 0 ? 5 : 1;
         NVGpaint fill = nvgLinearGradient(vg, fx, baseY - L.amp, fx, fy + h,
                                           col(L.colour, L.alpha), col(L.colour, 0));
-        nvgFillPaint(vg, fill);
-        nvgFill(vg);
+        nvgSave(vg);
+        for (int i = 0; i < taps; ++i) {
+            const float offset = (i-2) * blur * 2.4f;
+            nvgGlobalAlpha(vg, taps == 1 ? 1.f : weights[i]);
+            nvgBeginPath(vg);
+            nvgMoveTo(vg, fx, fy + h);
+            for (float px = 0.0f; px < w + 24.0f; px += 24.0f) {
+                const float yy = baseY + offset + std::sin((px / L.len) * kTwoPi + phase_ * L.speed) * L.amp;
+                nvgLineTo(vg, fx + px, yy);
+            }
+            nvgLineTo(vg, fx + w, fy + h);
+            nvgClosePath(vg);
+            nvgFillPaint(vg, fill);
+            nvgFill(vg);
+        }
+        nvgRestore(vg);
     }
 
     // Drifting motes for a touch of life.
@@ -131,8 +143,10 @@ void WaveBackground::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
                                        static_cast<float>(i) * 11.0f,
                                    h);
         nvgBeginPath(vg);
-        nvgCircle(vg, fx + mx, fy + my, 1.6f);
-        nvgFillColor(vg, col(pal.glow, 60));
+        const float radius = 1.6f + blur * 1.5f;
+        nvgCircle(vg, fx + mx, fy + my, radius);
+        nvgFillPaint(vg, nvgRadialGradient(vg, fx+mx, fy+my, .5f, radius,
+                                            col(pal.glow, 60), col(pal.glow, 0)));
         nvgFill(vg);
     }
 }
