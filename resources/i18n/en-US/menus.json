@@ -1,5 +1,7 @@
 {
   "ryazhenka": {
+    "diagnostics": "Diagnostics",
+    "extras": "Other tools",
     "ecosystem_title": "Ryazhenka ecosystem",
     "update_available": "Update available",
     "version_check_running": "Checking Ryazhenka tools versions…",
@@ -44,15 +46,18 @@
     "restore_hint": "Newest snapshots first. A defensive pre-snapshot is taken before the restore.",
     "settings_tab": "Settings",
     "settings": {
-      "palette_header": "Theme palette",
-      "haptics_header": "Haptic feedback",
+      "theme": "Theme",
+      "glass": "Blur",
+      "fallback": "AIO",
+      "palette_header": "Appearance",
+      "haptics_header": "Controls and sound",
       "background_header": "Background",
       "haptics_toggle": "Vibration",
       "haptics_strength": "Vibration strength",
       "background_toggle": "Animated waves",
       "on": "On",
       "off": "Off",
-      "cache_header": "Cache",
+      "cache_header": "Updates and banner",
       "clear_banner": "Clear banner cache",
       "clear_sigpatches": "Clear sigpatches version cache",
       "clear_log": "Clear app log",
@@ -77,7 +82,7 @@
       "ecosystem_updates": "Ryazhenka ecosystem projects",
       "ecosystem_hint": "Open the project page you need. Install and update components from the Ryazhenka catalogue, where every component has a verified SD destination.",
       "touch_toggle": "Touchscreen input",
-      "touch_hint": "Tap the screen to press A on the focused item. Tap the sidebar area to hop focus there.",
+      "touch_hint": "Tap an item to select it.",
       "selected": "selected"
     },
     "palette": {
@@ -204,7 +209,10 @@
   },
   "main": {
     "getting": "Getting {}",
-    "firmware_text": "◆ Firmware dumps from 'https://darthsternie.net/switch-firmwares/'. Once downloaded, it will be extracted in '/firmware'. You can then install the update through Daybreak.\n◆ Current FW: ",
+    "refresh_versions": "Refresh version list",
+    "saved_versions": "Saved list",
+    "retry_versions": "Retry",
+    "firmware_text": "◆ Firmware dumps from 'THZoria/NX_Firmware'. Once downloaded, it will be extracted in '/firmware'. You can then install the update through Daybreak.\n◆ Current FW: ",
     "cheats_text": "◆ This will download a daily updated archive of cheat codes from 'gbatemp.net'. Cheat codes for games you don't have installed won't be extracted to your SD card. You can turn off cheat updates for specific games in 'Tools→Cheat menu'.\n◆ Current cheats version: ",
     "get_cheats": "Download GBAtemp.net cheat archive (ver {})",
     "get_cheats_gfx": "Download graphics enhancing cheats",

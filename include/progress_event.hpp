@@ -1,16 +1,19 @@
 #pragma once
 
+#include <atomic>
+#include <string>
+
 class ProgressEvent
 {
 private:
     ProgressEvent() {}
-    int _current = 0;
-    int _max = 60;
-    double _now = 0;
-    double _total = 0;
-    double _speed = 0;
-    long _status_code = 0;
-    bool _interupt = false;
+    std::atomic<int> _current = 0;
+    std::atomic<int> _max = 60;
+    std::atomic<double> _now = 0;
+    std::atomic<double> _total = 0;
+    std::atomic<double> _speed = 0;
+    std::atomic<long> _status_code = 0;
+    std::atomic<bool> _interupt = false;
 
 public:
     ProgressEvent(const ProgressEvent&) = delete;
@@ -24,8 +27,12 @@ public:
         return event;
     }
 
+    // Only written by the worker, consumed after join on the UI thread.
+    std::string notice;
+
     void reset()
     {
+        notice.clear();
         _current = 0;
         _max = 60;
         _now = 0;
@@ -44,7 +51,6 @@ public:
     inline void setNow(double now) { _now = now; }
     inline int getStep() { return _current; }
     inline double getNow() { return _now; }
-    inline bool finished() { return (_current == _max); }
     inline int getMax() { return _max; }
     inline double getTotal() { return _total; }
     inline double getSpeed() { return _speed; }

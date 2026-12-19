@@ -53,6 +53,7 @@ void WaveBackground::preFrame() {
 
     // The background is the one view guaranteed to run every frame, so we drive
     // the (non-blocking) haptics scheduler and the touch poll from here.
+    theme::tick();
     haptics::tick();
     touch::tick();
 }
@@ -80,6 +81,17 @@ void WaveBackground::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned
 
     if (!g_enabled)
         return;  // flat palette wash only
+
+    // Broad, low-contrast pools of theme colour behind the glass.
+    for (int i=0; i<2; ++i) {
+        const float cx = fx + w * (i ? .88f : .14f) + std::sin(phase_ * .28f) * 36;
+        const float cy = fy + h * (i ? .61f : .24f);
+        const auto& tint = i ? pal.waveB : pal.waveA;
+        nvgBeginPath(vg);
+        nvgRect(vg, fx, fy, w, h);
+        nvgFillPaint(vg, nvgRadialGradient(vg, cx, cy, 5, h*.59f, col(tint,51), col(tint,0)));
+        nvgFill(vg);
+    }
 
     struct Layer {
         float amp;     // peak height in px

@@ -48,56 +48,42 @@ std::string onOff(bool on) {
     return on ? "menus/ryazhenka/settings/on"_i18n : "menus/ryazhenka/settings/off"_i18n;
 }
 
-// Extracts "OWNER/REPO" from "https://github.com/OWNER/REPO[/...]". Returns
-// "" for anything that isn't a github.com URL — Telegram, mirrors, etc.
-// Used to wire the ecosystem-list items either to the GitHub release-install
-// flow (github) or to the system applet browser (everything else).
-std::string githubSlugFromUrl(const std::string& url) {
-    static const std::string kPrefix = "https://github.com/";
-    if (url.compare(0, kPrefix.size(), kPrefix) != 0)
-        return {};
-    std::string rest = url.substr(kPrefix.size());
-    const auto slash = rest.find('/');
-    if (slash == std::string::npos) return {};
-    // Trim any trailing path: blob/tree/issues etc.
-    const auto next = rest.find('/', slash + 1);
-    if (next != std::string::npos)
-        rest = rest.substr(0, next);
-    return rest;
-}
-
 }  // namespace
 
 SettingsScreen::SettingsScreen() {
     // --- Palette ---
     this->addView(new brls::Header("menus/ryazhenka/settings/palette_header"_i18n));
 
-    const theme::PaletteId ids[] = {
-        theme::PaletteId::Ryazhenka,
-        theme::PaletteId::Standard,
-        theme::PaletteId::Slate,
-        theme::PaletteId::Cyberpunk,
-        theme::PaletteId::Gold,
-        theme::PaletteId::Ocean,
-    };
-    for (theme::PaletteId id : ids) {
-        brls::ListItem* card = new brls::ListItem(brls::i18n::getStr(theme::paletteI18nKey(id)));
-        card->setHeight(LISTITEM_HEIGHT);
-        card->getClickEvent()->subscribe([this, id](brls::View*) {
-            // Defensive: applyPalette mutates the live brls::Theme objects;
-            // any throw here would otherwise kill the whole process ("Program
-            // closed") that the user kept hitting on theme switches.
-            try {
-                theme::applyPalette(id, /*persist=*/true);
-                this->refreshPaletteChecks();
-            } catch (...) {
-                ryazhenka::log::warn("settings: applyPalette threw");
-            }
-            try { haptics::success(); } catch (...) {}
-        });
-        this->addView(card);
-        this->paletteRows.push_back({id, card});
-    }
+    std::vector<std::string> choices{"RyazhaHand"};
+    for (int i = 0; i < theme::kPaletteCount; ++i)
+        choices.push_back(i18n::getStr(theme::paletteI18nKey(static_cast<theme::PaletteId>(i))));
+    palette = new brls::SelectListItem("menus/ryazhenka/settings/theme"_i18n, choices,
+        theme::followsHand() ? 0 : 1 + static_cast<int>(theme::current()));
+    palette->getValueSelectedEvent()->subscribe([this](int i) {
+        theme::applyPalette(i == 0 ? theme::PaletteId::Follow : static_cast<theme::PaletteId>(i - 1));
+        refreshPaletteChecks();
+        haptics::success();
+    });
+    addView(palette);
+    choices = {"RyazhaHand", onOff(false)};
+    for (int i = 1; i <= 8; ++i) choices.push_back(std::to_string(i));
+    glass = new brls::SelectListItem("menus/ryazhenka/settings/glass"_i18n, choices, theme::blurChoice()+1);
+    glass->getValueSelectedEvent()->subscribe([this](int i) {
+        theme::setBlurChoice(i-1);
+        refreshPaletteChecks();
+    });
+    addView(glass);
+
+    this->backgroundToggle = new brls::ListItem("menus/ryazhenka/settings/background_toggle"_i18n);
+    this->backgroundToggle->setHeight(LISTITEM_HEIGHT);
+    this->backgroundToggle->getClickEvent()->subscribe([this](brls::View*) {
+        bool next = !WaveBackground::isEnabled();
+        WaveBackground::setEnabled(next);
+        setConfigKey("ryazhenka_background", next);
+        haptics::click();
+        this->refreshBackground();
+    });
+    this->addView(this->backgroundToggle);
 
     // --- Haptics ---
     this->addView(new brls::Header("menus/ryazhenka/settings/haptics_header"_i18n));
@@ -132,20 +118,6 @@ SettingsScreen::SettingsScreen() {
     });
     this->addView(this->hapticsStrength);
 
-    // --- Background ---
-    this->addView(new brls::Header("menus/ryazhenka/settings/background_header"_i18n));
-
-    this->backgroundToggle = new brls::ListItem("menus/ryazhenka/settings/background_toggle"_i18n);
-    this->backgroundToggle->setHeight(LISTITEM_HEIGHT);
-    this->backgroundToggle->getClickEvent()->subscribe([this](brls::View*) {
-        bool next = !WaveBackground::isEnabled();
-        WaveBackground::setEnabled(next);
-        setConfigKey("ryazhenka_background", next);
-        haptics::click();
-        this->refreshBackground();
-    });
-    this->addView(this->backgroundToggle);
-
     // Audio toggle restored — pulse() now lazy-inits libnx audout the first
     // time setEnabled(true) is called, so flipping this on no longer needs an
     // app restart to take effect.
@@ -162,8 +134,6 @@ SettingsScreen::SettingsScreen() {
     audioToggle->setValue(onOff(audio::isEnabled()));
     this->addView(audioToggle);
 
-    // Touchscreen input — tap the screen to "press A" on the focused item;
-    // tap the sidebar area to hop focus there. Default ON.
     brls::ListItem* touchToggle = new brls::ListItem("menus/ryazhenka/settings/touch_toggle"_i18n);
     touchToggle->setHeight(LISTITEM_HEIGHT);
     touchToggle->setSubLabel("menus/ryazhenka/settings/touch_hint"_i18n);
@@ -177,8 +147,47 @@ SettingsScreen::SettingsScreen() {
     touchToggle->setValue(onOff(touch::isEnabled()));
     this->addView(touchToggle);
 
-    // --- Caches ---
     this->addView(new brls::Header("menus/ryazhenka/settings/cache_header"_i18n));
+    brls::ListItem* checkUpdates = new brls::ListItem("menus/ryazhenka/settings/check_updates"_i18n);
+    checkUpdates->setHeight(LISTITEM_HEIGHT);
+    checkUpdates->getClickEvent()->subscribe([](brls::View*) {
+        brls::StagedAppletFrame* sf = new brls::StagedAppletFrame();
+        sf->setTitle("menus/ryazhenka/settings/check_updates"_i18n);
+        sf->addStage(new WorkerPage(sf, "menus/common/downloading"_i18n, []() {
+            // Проверка версии не должна зависеть от баннерной картинки: баннер
+            // может отсутствовать или быть временно недоступен, хотя release
+            // и ZIP пака доступны. Берём tag_name напрямую из GitHub API.
+            nlohmann::ordered_json release;
+            const long http = download::getRequest(
+                ryazhenka::kSigpatchesReleasesUrl,
+                release,
+                {"Accept: application/vnd.github+json"});
+            const bool valid = http == 200 && release.is_object() &&
+                               release.contains("tag_name") && release["tag_name"].is_string() &&
+                               !release["tag_name"].get<std::string>().empty();
+            if (!valid) {
+                ryazhenka::log::warn("settings: pack update API failed http=" + std::to_string(http));
+                ProgressEvent::instance().setStatusCode(http >= 400 ? http : 408);
+                return;
+            }
+
+            const std::string remote = release["tag_name"].get<std::string>();
+            const std::string installed = ryazhenka::banner::installedPackTag();
+            ProgressEvent::instance().setStatusCode(200);
+            if (installed.empty()) {
+                ProgressEvent::instance().notice = "menus/ryazhenka/settings/check_updates_unknown"_i18n;
+            } else if (remote == installed) {
+                ProgressEvent::instance().notice = fmt::format("menus/ryazhenka/settings/check_updates_latest"_i18n, remote);
+            } else {
+                ProgressEvent::instance().notice = fmt::format("menus/ryazhenka/settings/check_updates_available"_i18n, remote, installed);
+            }
+        }));
+        sf->addStage(new ConfirmPage(sf, "menus/ryazhenka/settings/check_updates_done"_i18n));
+        brls::Application::pushView(sf);
+        haptics::success();
+    });
+    this->addView(checkUpdates);
+
 
     brls::ListItem* clearBanner = new brls::ListItem("menus/ryazhenka/settings/clear_banner"_i18n);
     clearBanner->setHeight(LISTITEM_HEIGHT);
@@ -213,131 +222,6 @@ SettingsScreen::SettingsScreen() {
     });
     this->addView(refreshBanner);
 
-    // Auto-update Ryazhenka pack — checks the current pack tag against the
-    // installed one when the toggle is enabled AND the user clicks "Check for
-    // updates now". Off by default to honour the "no startup network" rule.
-    brls::ListItem* autoUpdateToggle = new brls::ListItem("menus/ryazhenka/settings/autoupdate_toggle"_i18n);
-    autoUpdateToggle->setHeight(LISTITEM_HEIGHT);
-    autoUpdateToggle->setSubLabel("menus/ryazhenka/settings/autoupdate_hint"_i18n);
-    autoUpdateToggle->getClickEvent()->subscribe([autoUpdateToggle](brls::View*) {
-        nlohmann::ordered_json cfg;
-        try {
-            cfg = fs::parseJsonFile(CONFIG_FILE);
-            if (!cfg.is_object()) cfg = nlohmann::ordered_json::object();
-        } catch (...) { cfg = nlohmann::ordered_json::object(); }
-        const bool now = cfg.contains("ryazhenka_autoupdate") && cfg["ryazhenka_autoupdate"].is_boolean()
-                             ? cfg["ryazhenka_autoupdate"].get<bool>() : false;
-        const bool next = !now;
-        cfg["ryazhenka_autoupdate"] = next;
-        fs::writeJsonToFile(cfg, CONFIG_FILE);
-        autoUpdateToggle->setValue(onOff(next));
-        haptics::click();
-    });
-    {
-        nlohmann::ordered_json cfg;
-        try { cfg = fs::parseJsonFile(CONFIG_FILE); } catch (...) {}
-        const bool on = cfg.is_object() && cfg.contains("ryazhenka_autoupdate")
-                        && cfg["ryazhenka_autoupdate"].is_boolean()
-                        && cfg["ryazhenka_autoupdate"].get<bool>();
-        autoUpdateToggle->setValue(onOff(on));
-    }
-    this->addView(autoUpdateToggle);
-
-    brls::ListItem* checkUpdates = new brls::ListItem("menus/ryazhenka/settings/check_updates"_i18n);
-    checkUpdates->setHeight(LISTITEM_HEIGHT);
-    checkUpdates->getClickEvent()->subscribe([](brls::View*) {
-        brls::StagedAppletFrame* sf = new brls::StagedAppletFrame();
-        sf->setTitle("menus/ryazhenka/settings/check_updates"_i18n);
-        sf->addStage(new WorkerPage(sf, "menus/common/downloading"_i18n, []() {
-            // Проверка версии не должна зависеть от баннерной картинки: баннер
-            // может отсутствовать или быть временно недоступен, хотя release
-            // и ZIP пака доступны. Берём tag_name напрямую из GitHub API.
-            nlohmann::ordered_json release;
-            const long http = download::getRequest(
-                ryazhenka::kSigpatchesReleasesUrl,
-                release,
-                {"Accept: application/vnd.github+json"});
-            const bool valid = http == 200 && release.is_object() &&
-                               release.contains("tag_name") && release["tag_name"].is_string() &&
-                               !release["tag_name"].get<std::string>().empty();
-            if (!valid) {
-                ryazhenka::log::warn("settings: pack update API failed http=" + std::to_string(http));
-                ProgressEvent::instance().setStatusCode(http > 0 ? http : 408);
-                brls::Application::notify("menus/ryazhenka/settings/check_updates_failed"_i18n);
-                return;
-            }
-
-            const std::string remote = release["tag_name"].get<std::string>();
-            const std::string installed = ryazhenka::banner::installedPackTag();
-            ProgressEvent::instance().setStatusCode(200);
-            nlohmann::ordered_json cfg;
-            try { cfg = fs::parseJsonFile(CONFIG_FILE); } catch (...) {}
-            const bool notifyAvailable = cfg.is_object() && cfg.contains("ryazhenka_autoupdate") &&
-                                         cfg["ryazhenka_autoupdate"].is_boolean() &&
-                                         cfg["ryazhenka_autoupdate"].get<bool>();
-            if (installed.empty()) {
-                brls::Application::notify("menus/ryazhenka/settings/check_updates_unknown"_i18n);
-            } else if (remote == installed) {
-                brls::Application::notify(fmt::format("menus/ryazhenka/settings/check_updates_latest"_i18n, remote));
-            } else if (notifyAvailable) {
-                brls::Application::notify(fmt::format("menus/ryazhenka/settings/check_updates_available"_i18n, remote, installed));
-            }
-        }));
-        sf->addStage(new ConfirmPage(sf, "menus/ryazhenka/settings/check_updates_done"_i18n));
-        brls::Application::pushView(sf);
-        haptics::success();
-    });
-    this->addView(checkUpdates);
-
-    // Ecosystem updates — one ListItem per Ryazhenka companion repo. Clicking
-    // a GitHub repo runs the standard Confirm → Download → Extract install
-    // flow against its latest release; clicking the Telegram link opens the
-    // system applet browser. This addresses the user's request to "update
-    // all the links from the About tab".
-    brls::ListItem* ecosystemUpdates = new brls::ListItem("menus/ryazhenka/settings/ecosystem_updates"_i18n);
-    ecosystemUpdates->setHeight(LISTITEM_HEIGHT);
-    ecosystemUpdates->getClickEvent()->subscribe([](brls::View*) {
-        brls::List* list = new brls::List();
-        for (const auto& link : ryazhenka::kEcosystemLinks) {
-            const std::string name(link.name);
-            const std::string url(link.url);
-            brls::ListItem* item = new brls::ListItem(name);
-            item->setValue(url);
-            item->setHeight(LISTITEM_HEIGHT);
-            item->getClickEvent()->subscribe([url](brls::View*) {
-                // Экосистема содержит ZIP-паки, NRO, OVL и sysmodules. Один
-                // универсальный extract-flow мог установить файл не того типа
-                // в корень SD. Установка выполняется только через каталог,
-                // где для каждого компонента зафиксированы тип и путь.
-                util::openWebBrowser(url);
-            });
-            list->addView(item);
-        }
-        brls::AppletFrame* frame = new brls::AppletFrame(true, true);
-        frame->setContentView(list);
-        brls::PopupFrame::open("menus/ryazhenka/settings/ecosystem_updates"_i18n,
-                               frame, "menus/ryazhenka/settings/ecosystem_hint"_i18n, "");
-    });
-    this->addView(ecosystemUpdates);
-
-    brls::ListItem* clearSig = new brls::ListItem("menus/ryazhenka/settings/clear_sigpatches"_i18n);
-    clearSig->setHeight(LISTITEM_HEIGHT);
-    clearSig->getClickEvent()->subscribe([](brls::View*) {
-        std::error_code ec;
-        std::filesystem::remove(kSigpatchesRemoteCachePath, ec);
-        haptics::success();
-    });
-    this->addView(clearSig);
-
-    brls::ListItem* clearLog = new brls::ListItem("menus/ryazhenka/settings/clear_log"_i18n);
-    clearLog->setHeight(LISTITEM_HEIGHT);
-    clearLog->getClickEvent()->subscribe([](brls::View*) {
-        std::error_code ec;
-        std::filesystem::remove(kLogFilePath, ec);
-        haptics::success();
-    });
-    this->addView(clearLog);
-
     // --- Reset / recovery ---
     this->addView(new brls::Header("menus/ryazhenka/settings/reset_header"_i18n));
 
@@ -354,39 +238,26 @@ SettingsScreen::SettingsScreen() {
     });
     this->addView(resetHidden);
 
-    // Nuclear option: wipe the whole Ryazhenka config.json (palette, haptics,
-    // audio, background). Defaults restored on next launch.
-    brls::ListItem* resetConfig = new brls::ListItem("menus/ryazhenka/settings/reset_config"_i18n);
-    resetConfig->setHeight(LISTITEM_HEIGHT);
-    resetConfig->getClickEvent()->subscribe([](brls::View*) {
-        std::error_code ec;
-        std::filesystem::remove(CONFIG_FILE, ec);
-        haptics::success();
-        util::showDialogBoxInfo("menus/ryazhenka/settings/reset_restart"_i18n);
-    });
-    this->addView(resetConfig);
-
-    // --- About ---
-    this->addView(new brls::Header("menus/ryazhenka/settings/about_header"_i18n));
-    brls::ListItem* version = new brls::ListItem(std::string(kAppTitleLocalized));
-    version->setHeight(LISTITEM_HEIGHT);
-    version->setValue(APP_VERSION);
-    this->addView(version);
-    brls::ListItem* author = new brls::ListItem("menus/ryazhenka/settings/author"_i18n);
-    author->setHeight(LISTITEM_HEIGHT);
-    author->setValue(std::string(kAppAuthor));
-    this->addView(author);
-
     this->refreshPaletteChecks();
     this->refreshHaptics();
     this->refreshBackground();
 }
 
 void SettingsScreen::refreshPaletteChecks() {
-    const theme::PaletteId active = theme::current();
-    const std::string selected = "menus/ryazhenka/settings/selected"_i18n;
-    for (auto& row : this->paletteRows)
-        row.card->setValue(row.id == active ? selected : "");
+    const auto name = theme::handName();
+    std::string label = name.empty() ? "menus/ryazhenka/settings/fallback"_i18n : name;
+    if (label.size() > 26) label = "RyazhaHand";
+    if (theme::followsHand()) palette->setValue(label, false, false);
+    if (theme::blurChoice() < 0)
+        glass->setValue("RyazhaHand  ·  " + std::to_string(theme::blurStrength()), false, false);
+    detail = name + "/" + std::to_string(theme::blurStrength());
+}
+
+void SettingsScreen::draw(NVGcontext* vg, int x, int y, unsigned w, unsigned h,
+                          brls::Style* style, brls::FrameContext* ctx) {
+    if (detail != theme::handName() + "/" + std::to_string(theme::blurStrength()))
+        refreshPaletteChecks();
+    brls::List::draw(vg,x,y,w,h,style,ctx);
 }
 
 void SettingsScreen::refreshHaptics() {

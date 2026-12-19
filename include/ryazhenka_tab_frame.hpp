@@ -36,6 +36,7 @@ private:
     brls::View* currentPane = nullptr;
 
     void switchToView(brls::View* view);
+    bool stepTab(int direction);
 };
 
 }  // namespace ryazhenka

@@ -35,6 +35,13 @@ void loadAndApplyFromConfig();
 /// config.json so it survives relaunch.
 void applyPalette(PaletteId id, bool persist = true);
 
+bool followsHand();
+void tick();
+int blurStrength();
+int blurChoice();
+void setBlurChoice(int choice);
+std::string handName();
+
 /// Currently active palette id.
 PaletteId current();
 

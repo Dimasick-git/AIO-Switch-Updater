@@ -23,22 +23,6 @@ AboutTab::AboutTab()
         this->addView(banner);
     }
 
-    // Subtitle
-    brls::Label* subTitle = new brls::Label(
-        brls::LabelStyle::REGULAR,
-        "menus/about/title"_i18n,
-        true);
-    subTitle->setHorizontalAlign(NVG_ALIGN_CENTER);
-    this->addView(subTitle);
-
-    // Copyright
-    brls::Label* copyright = new brls::Label(
-        brls::LabelStyle::DESCRIPTION,
-        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage\n© 2025-2026 Dimasick-git (Ryazhenka rework)",
-        true);
-    copyright->setHorizontalAlign(NVG_ALIGN_CENTER);
-    this->addView(copyright);
-
     // Ryazhenka ecosystem links — visible on About tab so users can find the
     // companion repos shipped with the pack without having to remember URLs.
     // (No network calls here — the synchronous health::run() that previously
@@ -46,7 +30,8 @@ AboutTab::AboutTab()
     // GitHub, which is why the app appeared to crash on launch.)
     this->addView(new brls::Header("menus/ryazhenka/ecosystem_title"_i18n));
     for (const auto& link : ryazhenka::kEcosystemLinks) {
-        brls::ListItem* card = new brls::ListItem(std::string(link.name), std::string(link.url));
+        brls::ListItem* card = new brls::ListItem(std::string(link.name));
+        card->setValue(std::string(link.url).find("github.com") != std::string::npos ? "GitHub" : "Telegram", true, false);
         card->setHeight(LISTITEM_HEIGHT);
         // Open the link in the system applet browser instead of just buzzing.
         // util::openWebBrowser pops the Switch's own browser-applet, so users
@@ -66,4 +51,13 @@ AboutTab::AboutTab()
         "menus/about/disclaimers"_i18n,
         true);
     this->addView(links);
+
+    // Copyright
+    brls::Label* copyright = new brls::Label(
+        brls::LabelStyle::DESCRIPTION,
+        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage\n© 2025-2026 Dimasick-git (Ryazhenka rework)",
+        true);
+    copyright->setHorizontalAlign(NVG_ALIGN_CENTER);
+    this->addView(copyright);
+
 }

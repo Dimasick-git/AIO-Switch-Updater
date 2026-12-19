@@ -74,54 +74,6 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
         this->addView(updateApp);
     }
 
-    brls::ListItem* showLog = new brls::ListItem("menus/ryazhenka/show_log"_i18n);
-    showLog->setHeight(LISTITEM_HEIGHT);
-    showLog->getClickEvent()->subscribe([](brls::View* view) {
-        const auto lines = ryazhenka::diagnostics::tailLog(200);
-        if (lines.empty()) {
-            util::showDialogBoxInfo("menus/ryazhenka/log_empty"_i18n);
-            return;
-        }
-        brls::List* list = new brls::List();
-        for (const auto& line : lines) {
-            brls::ListItem* item = new brls::ListItem(line);
-            item->setHeight(LISTITEM_HEIGHT);
-            list->addView(item);
-        }
-        brls::AppletFrame* logView = new brls::AppletFrame(true, true);
-        logView->setContentView(list);
-        brls::PopupFrame::open("menus/ryazhenka/show_log"_i18n, logView, "", "");
-    });
-
-    brls::ListItem* diagDump = new brls::ListItem("menus/ryazhenka/diag_dump"_i18n);
-    diagDump->setHeight(LISTITEM_HEIGHT);
-    diagDump->getClickEvent()->subscribe([](brls::View* view) {
-        const std::string path = ryazhenka::diagnostics::writeDumpFile();
-        if (path.empty()) {
-            util::showDialogBoxInfo("menus/ryazhenka/diag_failed"_i18n);
-        } else {
-            util::showDialogBoxInfo(std::string("menus/ryazhenka/diag_saved"_i18n) + "\n\n" + path);
-        }
-    });
-
-    brls::ListItem* netDiag = new brls::ListItem("menus/ryazhenka/net_diag"_i18n);
-    netDiag->setHeight(LISTITEM_HEIGHT);
-    netDiag->getClickEvent()->subscribe([](brls::View* view) {
-        const auto results = ryazhenka::diagnostics::runNetworkProbe();
-        brls::List* list = new brls::List();
-        for (const auto& r : results) {
-            std::string label = (r.ok ? "[OK] " : "[FAIL] ") + r.host;
-            std::string value = std::to_string(r.http_code) + "  " + std::to_string(r.latency_ms) + " ms";
-            brls::ListItem* item = new brls::ListItem(label);
-            item->setValue(value);
-            item->setHeight(LISTITEM_HEIGHT);
-            list->addView(item);
-        }
-        brls::AppletFrame* diagView = new brls::AppletFrame(true, true);
-        diagView->setContentView(list);
-        brls::PopupFrame::open("menus/ryazhenka/net_diag"_i18n, diagView, "", "");
-    });
-
     brls::ListItem* installPack = new brls::ListItem("menus/ryazhenka/install_pack"_i18n);
     installPack->setHeight(LISTITEM_HEIGHT);
     // Show the latest pack release tag (e.g. "v7.2.1") on the right if we have
@@ -450,24 +402,72 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
         util::openWebBrowser(CHANGELOG_URL);
     });
 
-    // Per-release banner shown right above the install action so the user
-    // sees which Ryazhenka release they are about to install. Cached-only:
-    // ToolsTab is constructed inside MainFrame ctor, so spawning a curl
-    // thread here would reintroduce the startup-crash regression. Refresh
-    // is a manual action elsewhere; here we render whatever is on disk.
-    if (brls::View* banner = ryazhenka::banner::makeBannerView()) {
-        this->addView(banner);
-    }
-
-    if (!util::getBoolValue(hideStatus, "cheats")) this->addView(cheats);
     this->addView(installPack);
     this->addView(releaseNotes);
     this->addView(sysmoduleManager);
     this->addView(factoryRestore);
     this->addView(cleanupBackups);
-    this->addView(showLog);
-    this->addView(diagDump);
-    this->addView(netDiag);
+    auto* diagnostics = new brls::ListItem("menus/ryazhenka/diagnostics"_i18n);
+    diagnostics->getClickEvent()->subscribe([](brls::View*) {
+        brls::ListItem* showLog = new brls::ListItem("menus/ryazhenka/show_log"_i18n);
+        showLog->setHeight(LISTITEM_HEIGHT);
+        showLog->getClickEvent()->subscribe([](brls::View* view) {
+            const auto lines = ryazhenka::diagnostics::tailLog(200);
+            if (lines.empty()) {
+                util::showDialogBoxInfo("menus/ryazhenka/log_empty"_i18n);
+                return;
+            }
+            brls::List* list = new brls::List();
+            for (const auto& line : lines) {
+                brls::ListItem* item = new brls::ListItem(line);
+                item->setHeight(LISTITEM_HEIGHT);
+                list->addView(item);
+            }
+            brls::AppletFrame* logView = new brls::AppletFrame(true, true);
+            logView->setContentView(list);
+            brls::PopupFrame::open("menus/ryazhenka/show_log"_i18n, logView, "", "");
+        });
+
+        brls::ListItem* diagDump = new brls::ListItem("menus/ryazhenka/diag_dump"_i18n);
+        diagDump->setHeight(LISTITEM_HEIGHT);
+        diagDump->getClickEvent()->subscribe([](brls::View* view) {
+            const std::string path = ryazhenka::diagnostics::writeDumpFile();
+            if (path.empty()) {
+                util::showDialogBoxInfo("menus/ryazhenka/diag_failed"_i18n);
+            } else {
+                util::showDialogBoxInfo(std::string("menus/ryazhenka/diag_saved"_i18n) + "\n\n" + path);
+            }
+        });
+
+        brls::ListItem* netDiag = new brls::ListItem("menus/ryazhenka/net_diag"_i18n);
+        netDiag->setHeight(LISTITEM_HEIGHT);
+        netDiag->getClickEvent()->subscribe([](brls::View* view) {
+            const auto results = ryazhenka::diagnostics::runNetworkProbe();
+            brls::List* list = new brls::List();
+            for (const auto& r : results) {
+                std::string label = (r.ok ? "[OK] " : "[FAIL] ") + r.host;
+                std::string value = std::to_string(r.http_code) + "  " + std::to_string(r.latency_ms) + " ms";
+                brls::ListItem* item = new brls::ListItem(label);
+                item->setValue(value);
+                item->setHeight(LISTITEM_HEIGHT);
+                list->addView(item);
+            }
+            brls::AppletFrame* diagView = new brls::AppletFrame(true, true);
+            diagView->setContentView(list);
+            brls::PopupFrame::open("menus/ryazhenka/net_diag"_i18n, diagView, "", "");
+        });
+
+        auto* list = new brls::List();
+        list->addView(netDiag);
+        list->addView(showLog);
+        list->addView(diagDump);
+        auto* frame = new brls::AppletFrame(true, true);
+        frame->setContentView(list);
+        brls::PopupFrame::open("menus/ryazhenka/diagnostics"_i18n, frame, "", "");
+    });
+    this->addView(diagnostics);
+    this->addView(new brls::Header("menus/ryazhenka/extras"_i18n));
+    if (!util::getBoolValue(hideStatus, "cheats")) this->addView(cheats);
     if (!util::getBoolValue(hideStatus, "outdatedtitles")) this->addView(outdatedTitles);
     if (!util::getBoolValue(hideStatus, "jccolor")) this->addView(JCcolor);
     if (!util::getBoolValue(hideStatus, "pccolor")) this->addView(PCcolor);

@@ -1,5 +1,7 @@
 #include "ryazhenka_tab_frame.hpp"
 
+#include <cstdlib>
+
 namespace ryazhenka {
 
 RyazhenkaTabFrame::RyazhenkaTabFrame()
@@ -7,11 +9,14 @@ RyazhenkaTabFrame::RyazhenkaTabFrame()
     // Mirror brls::TabFrame's structure: a horizontal box with the sidebar on
     // the left and the active tab's pane on the right.
     this->sidebar = new brls::Sidebar();
+    this->sidebar->setBackground(brls::ViewBackground::NONE);
 
     this->layoutBox = new brls::BoxLayout(brls::BoxLayoutOrientation::HORIZONTAL);
     this->layoutBox->addView(this->sidebar);
 
     this->setContentView(this->layoutBox);
+    this->registerAction("", brls::Key::L, [this] { return this->stepTab(-1); }, true);
+    this->registerAction("", brls::Key::R, [this] { return this->stepTab(1); }, true);
 }
 
 void RyazhenkaTabFrame::addTab(std::string label, brls::View* view) {
@@ -35,11 +40,14 @@ void RyazhenkaTabFrame::switchToView(brls::View* view) {
     if (this->currentPane == view)
         return;
 
-    // Drop the outgoing pane (no animation — the new one is the focal point).
-    if (this->layoutBox->getViewsCount() > 1) {
-        if (this->currentPane)
-            this->currentPane->willDisappear(true);
+    if (this->currentPane) {
+        // removeView calls willDisappear. The sidebar owns the pane, so free
+        // only the old BoxLayout index before addView assigns a fresh one.
+        brls::menu_animation_ctx_tag tag = (uintptr_t)&this->currentPane->alpha;
+        brls::menu_animation_kill_by_tag(&tag);
         this->layoutBox->removeView(1, false);
+        std::free(this->currentPane->getParentUserData());
+        this->currentPane->setParent(nullptr);
     }
 
     this->currentPane = view;
@@ -68,21 +76,41 @@ void RyazhenkaTabFrame::switchToView(brls::View* view) {
 }
 
 brls::View* RyazhenkaTabFrame::getDefaultFocus() {
-    if (this->currentPane) {
-        if (auto* f = this->currentPane->getDefaultFocus())
-            return f;
-    }
+    // Open on the tabs, even when the first pane contains actionable links.
     return this->sidebar->getDefaultFocus();
 }
 
-bool RyazhenkaTabFrame::onCancel() {
-    // Mirror brls::TabFrame::onCancel: a B press from inside a pane should
-    // hop focus back to the sidebar instead of popping the frame.
-    if (!this->sidebar->isChildFocused()) {
-        brls::Application::onGamepadButtonPressed(GLFW_GAMEPAD_BUTTON_DPAD_LEFT, false);
-        return true;
+bool RyazhenkaTabFrame::stepTab(int direction) {
+    const int count = static_cast<int>(this->sidebar->getViewsCount());
+    int current = -1;
+    for (int i = 0; i < count; ++i) {
+        auto* item = dynamic_cast<brls::SidebarItem*>(this->sidebar->getChild(i));
+        if (item && item->isActive()) {
+            current = i;
+            break;
+        }
     }
-    return brls::AppletFrame::onCancel();
+    if (current < 0)
+        return false;
+    for (int step = 1; step < count; ++step) {
+        const int index = (current + count + direction * step) % count;
+        auto* item = dynamic_cast<brls::SidebarItem*>(this->sidebar->getChild(index));
+        if (item && !item->isHidden() && item->getDefaultFocus()) {
+            brls::Application::giveFocus(item);
+            break;
+        }
+    }
+    return true;
+}
+
+bool RyazhenkaTabFrame::onCancel() {
+    // This is the app root. B from a pane returns to the selected tab, and
+    // B on the sidebar must never pop back to the launch splash.
+    if (!this->sidebar->isChildFocused()) {
+        if (auto* item = this->sidebar->getDefaultFocus())
+            brls::Application::giveFocus(item);
+    }
+    return true;
 }
 
 RyazhenkaTabFrame::~RyazhenkaTabFrame() {

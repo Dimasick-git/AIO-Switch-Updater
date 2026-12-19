@@ -26,11 +26,10 @@ private:
     void refreshHaptics();
     void refreshBackground();
 
-    struct PaletteRow {
-        theme::PaletteId id;
-        brls::ListItem* card;
-    };
-    std::vector<PaletteRow> paletteRows;
+    brls::SelectListItem* palette = nullptr;
+    brls::SelectListItem* glass = nullptr;
+    std::string detail;
+    void draw(NVGcontext*, int, int, unsigned, unsigned, brls::Style*, brls::FrameContext*) override;
     brls::ListItem* hapticsToggle = nullptr;
     brls::ListItem* hapticsStrength = nullptr;
     brls::ListItem* backgroundToggle = nullptr;

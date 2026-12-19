@@ -1,3 +1,4 @@
+#include <filesystem>
 #include "download.hpp"
 
 #include <curl/curl.h>
@@ -57,7 +58,9 @@ namespace download {
             size_t realsize = size * num_files;
 
             if (realsize + data_struct->offset >= data_struct->data_size) {
-                fwrite(data_struct->data, data_struct->offset, 1, data_struct->out);
+                if (!data_struct->out || !data_struct->data ||
+                    fwrite(data_struct->data, 1, data_struct->offset, data_struct->out) != data_struct->offset)
+                    return 0;
                 data_struct->offset = 0;
             }
 
@@ -96,34 +99,15 @@ namespace download {
             return 0;
         }
 
-        struct MemoryStruct
-        {
-            char* memory;
-            size_t size;
-            size_t capacity;
-        };
-
         static size_t WriteMemoryCallback2(void* contents, size_t size, size_t nmemb, void* userp)
         {
-            size_t realsize = size * nmemb;
-            struct MemoryStruct* mem = (struct MemoryStruct*)userp;
-
-            // Grow exponentially to avoid O(n²) realloc chain for large responses.
-            size_t needed = mem->size + realsize + 1;
-            if (needed > mem->capacity) {
-                size_t new_cap = mem->capacity ? mem->capacity * 2 : 4096;
-                while (new_cap < needed) new_cap *= 2;
-                char* ptr = static_cast<char*>(realloc(mem->memory, new_cap));
-                if (!ptr) return 0;
-                mem->memory = ptr;
-                mem->capacity = new_cap;
-            }
-
-            memcpy(&(mem->memory[mem->size]), contents, realsize);
-            mem->size += realsize;
-            mem->memory[mem->size] = 0;
-
-            return realsize;
+            auto& response = *static_cast<std::string*>(userp);
+            constexpr size_t pageLimit = 16 * _1MiB;
+            if (!size || nmemb > (pageLimit - response.size()) / size) return 0;
+            try {
+                response.append(static_cast<const char*>(contents), size * nmemb);
+                return size * nmemb;
+            } catch (...) { return 0; }
         }
 
         bool checkSize(CURL* curl, const std::string& url)
@@ -304,10 +288,12 @@ namespace download {
 
     long downloadFile(const std::string& url, std::vector<std::uint8_t>& res, const std::string& output, int api)
     {
-        const char* out = output.c_str();
+        // Never truncate an existing archive when opening a new transfer.
+        const std::string staging = output.empty() ? "" : output + ".aio-part";
+        const char* out = staging.c_str();
         CURL* curl = curl_easy_init();
         ntwrk_struct_t chunk = {0};
-        long status_code = 0;
+        long status_code = 408;
         time_old = std::chrono::steady_clock::now();
         dlold = 0.0f;
         bool can_download = true;
@@ -320,13 +306,24 @@ namespace download {
             std::string iv = mega_iv(node_key);
 
             chunk.aes = static_cast<Aes128CtrContext*>(malloc(sizeof(Aes128CtrContext)));
+            if (!chunk.aes) {
+                if (curl) curl_easy_cleanup(curl);
+                return 500;
+            }
             aes128CtrContextCreate(chunk.aes, key.c_str(), iv.c_str());
         }
 
         if (curl) {
-            FILE* fp = fopen(out, "wb");
+            FILE* fp = *out ? fopen(out, "wb") : nullptr;
+            if (*out && !fp) status_code = 507;
             if (fp || *out == 0) {
                 chunk.data = static_cast<u_int8_t*>(malloc(_1MiB));
+                if (!chunk.data) {
+                    if (fp) { fclose(fp); std::remove(out); }
+                    curl_easy_cleanup(curl);
+                    free(chunk.aes);
+                    return 500;
+                }
                 chunk.data_size = _1MiB;
                 chunk.out = fp;
 
@@ -374,7 +371,7 @@ namespace download {
                             // in-memory buffer so the retry starts clean.
                             if (fp) { fp = freopen(out, "wb", fp); chunk.out = fp; }
                             chunk.offset = 0;
-                            if (*out != 0 && !fp) break;
+                            if (*out != 0 && !fp) { status_code = 507; break; }
                         }
                         cres = curl_easy_perform(curl);
                         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
@@ -406,26 +403,49 @@ namespace download {
                             status_code = 408;
                     }
 
-                    if (fp && chunk.offset && can_download)
-                        fwrite(chunk.data, 1, chunk.offset, fp);
-
-                    curl_easy_cleanup(curl);
+                    if (fp && (ferror(fp) || (chunk.offset && fwrite(chunk.data, 1, chunk.offset, fp) != chunk.offset)))
+                        status_code = 507;
                     ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
                 }
             }
         }
 
-        if (chunk.out)
-            fclose(chunk.out);
+        if (curl) curl_easy_cleanup(curl);
+        if (chunk.out && fclose(chunk.out) != 0) status_code = 507;
+        if (!status_code) status_code = 408;
         if (!can_download) {
-            brls::Application::crash("menus/errors/insufficient_storage"_i18n);
-            std::this_thread::sleep_for(std::chrono::microseconds(2000000));
-            brls::Application::quit();
+            status_code = is_mega && real_url.empty() ? 408 : 507;
             res = {};
         }
 
-        if (*out == 0) {
-            res.assign(chunk.data, chunk.data + chunk.offset);
+        if (output.empty()) {
+            if (chunk.data && chunk.offset) res.assign(chunk.data, chunk.data + chunk.offset);
+            else res.clear();
+        } else {
+            namespace fsys = std::filesystem;
+            std::error_code ec;
+            if (status_code == 200 && !ProgressEvent::instance().getInterupt()) {
+                const auto length = fsys::file_size(staging, ec);
+                if (ec || !length) status_code = 406;
+                else {
+                    fsys::rename(staging, output, ec);
+                    if (ec) {
+                        // FAT cannot rename over an existing file.
+                        const auto backup = output + ".aio-previous";
+                        if (fsys::is_regular_file(output,ec) && !fsys::exists(backup,ec) && !ec) {
+                            fsys::rename(output, backup, ec);
+                            if (!ec) {
+                                fsys::rename(staging, output, ec);
+                                std::error_code ignored;
+                                if (ec) fsys::rename(backup, output, ignored);
+                                else fsys::remove(backup, ignored);
+                            }
+                        } else status_code = 507;
+                    }
+                    if (ec) status_code = 507;
+                }
+            } else if (status_code < 400) status_code = 408;
+            fsys::remove(staging,ec);
         }
 
         free(chunk.data);
@@ -436,90 +456,64 @@ namespace download {
 
     std::string fetchTitle(const std::string& url)
     {
-        CURL* curl_handle;
-        struct MemoryStruct chunk;
-
-        chunk.memory = static_cast<char*>(malloc(4096));
-        chunk.size = 0;
-        chunk.capacity = 4096;
-
-        curl_handle = curl_easy_init();
-        curl_easy_setopt(curl_handle, CURLOPT_URL, url);
-        curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, WriteMemoryCallback2);
-        curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, (void*)&chunk);
-        curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, API_AGENT);
-        curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 5L);
-        curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
-
-        curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_perform(curl_handle);
-
-        /* check for errors */
-        std::string ver = "-1";
-        std::string s = std::string(chunk.memory);
-        std::regex rgx("<title>.+</title>");
+        std::string page;
+        if (downloadPage(url,page) != 200) return "-1";
         std::smatch match;
-        if (std::regex_search(s, match, rgx)) {
-            //ver = std::stoi(match[0]);
-            //std::cout << match[0].str().substr(match[0].str().find(" ") + 1, 6) << std::endl;
-            ver = match[0].str().substr(match[0].str().find(" ") + 1, 5);
-        }
-        curl_easy_cleanup(curl_handle);
-        free(chunk.memory);
-
-        return ver;
+        if (std::regex_search(page,match,std::regex("<title>.+</title>")))
+            return match[0].str().substr(match[0].str().find(" ")+1,5);
+        return "-1";
     }
 
     long downloadPage(const std::string& url, std::string& res, const std::vector<std::string>& headers, const std::string& body)
     {
-        CURL* curl_handle;
-        struct MemoryStruct chunk;
-        struct curl_slist* list = NULL;
-        long status_code = 0;
-
-        chunk.memory = static_cast<char*>(malloc(4096));
-        chunk.size = 0;
-        chunk.capacity = 4096;
-
-        curl_handle = curl_easy_init();
-        curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 5L);
-        curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
-        if (!headers.empty()) {
-            for (auto& h : headers) {
-                list = curl_slist_append(list, h.c_str());
+        res.clear();
+        CURL* handle = curl_easy_init();
+        if (!handle) return 0;
+        curl_slist* list = nullptr;
+        for (const auto& header : headers) {
+            auto* next = curl_slist_append(list, header.c_str());
+            if (!next) {
+                curl_slist_free_all(list);
+                curl_easy_cleanup(handle);
+                return 0;
             }
-            curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, list);
+            list = next;
         }
-        if (body != "") {
-            curl_easy_setopt(curl_handle, CURLOPT_POSTFIELDS, body.c_str());
+        if (list) curl_easy_setopt(handle, CURLOPT_HTTPHEADER, list);
+        if (!body.empty()) curl_easy_setopt(handle, CURLOPT_POSTFIELDS, body.c_str());
+        curl_easy_setopt(handle, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 5L);
+        curl_easy_setopt(handle, CURLOPT_TIMEOUT, 15L);
+        // Only follow public GET redirects. Never forward custom headers or credentials.
+        if (!list && body.empty()) {
+            curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 1L);
+#if LIBCURL_VERSION_NUM >= 0x075500
+            curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#else
+            curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS, static_cast<long>(CURLPROTO_HTTPS));
+#endif
+            curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 3L);
         }
-
-        curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, WriteMemoryCallback2);
-        curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, (void*)&chunk);
-        curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, API_AGENT);
-
-        curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_perform(curl_handle);
-        curl_easy_getinfo(curl_handle, CURLINFO_RESPONSE_CODE, &status_code);
-        curl_easy_cleanup(curl_handle);
-        res = std::string(chunk.memory);
-        free(chunk.memory);
-
-        return status_code;
+        curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, WriteMemoryCallback2);
+        curl_easy_setopt(handle, CURLOPT_WRITEDATA, &res);
+        curl_easy_setopt(handle, CURLOPT_USERAGENT, API_AGENT);
+        curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 0L);
+        const auto rc = curl_easy_perform(handle);
+        long status = 0;
+        curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &status);
+        curl_easy_cleanup(handle);
+        curl_slist_free_all(list);
+        if (rc != CURLE_OK || status < 200 || status >= 300) res.clear();
+        return rc == CURLE_OK ? status : 0;
     }
 
     long getRequest(const std::string& url, nlohmann::ordered_json& res, const std::vector<std::string>& headers, const std::string& body)
     {
         std::string request;
-        long status_code = downloadPage(url, request, headers, body);
-
-        if (json::accept(request))
-            res = nlohmann::ordered_json::parse(request);
-        else
-            res = nlohmann::ordered_json::object();
-
-        return status_code;
+        const long status = downloadPage(url, request, headers, body);
+        res = request.empty() ? json::object() : json::parse(request, nullptr, false);
+        if (res.is_discarded()) res = json::object();
+        return status;
     }
 
     std::vector<std::pair<std::string, std::string>> getLinks(const std::string& url)
@@ -527,64 +521,18 @@ namespace download {
         nlohmann::ordered_json request;
         getRequest(url, request);
 
-        std::vector<std::pair<std::string, std::string>> res;
-        for (auto it = request.begin(); it != request.end(); ++it) {
-            res.push_back(std::make_pair(it.key(), it.value()));
-        }
-        return res;
+        return getLinksFromJson(request);
     }
 
     std::vector<std::pair<std::string, std::string>> getLinksFromJson(const nlohmann::ordered_json& json_object)
     {
-        std::vector<std::pair<std::string, std::string>> res;
+        std::vector<std::pair<std::string, std::string>> links;
+        if (!json_object.is_object()) return links;
         for (auto it = json_object.begin(); it != json_object.end(); ++it) {
-            res.push_back(std::make_pair(it.key(), it.value()));
+            if (!it.key().empty() && it->is_string() && !it->get_ref<const std::string&>().empty())
+                links.emplace_back(it.key(), it->get<std::string>());
         }
-        return res;
-    }
-
-    // Picks the preferred download URL from a single release JSON node:
-    // first .zip asset, falling back to assets[0]. Returns "" if neither.
-    static std::string pickReleaseAssetUrl(const nlohmann::ordered_json& rel)
-    {
-        if (!rel.is_object() || !rel.contains("assets") || !rel["assets"].is_array())
-            return {};
-        std::string fallback;
-        for (const auto& asset : rel["assets"]) {
-            if (!asset.contains("browser_download_url") || !asset["browser_download_url"].is_string())
-                continue;
-            const std::string url = asset["browser_download_url"].get<std::string>();
-            if (fallback.empty()) fallback = url;
-            if (asset.contains("name") && asset["name"].is_string()) {
-                const std::string name = asset["name"].get<std::string>();
-                if (name.size() >= 4 && name.compare(name.size() - 4, 4, ".zip") == 0)
-                    return url;
-            }
-        }
-        return fallback;
-    }
-
-    std::vector<std::pair<std::string, std::string>> resolveAllReleases(const std::string& slug)
-    {
-        // GitHub /releases (no /latest) returns the freshest 30 by default; we
-        // ask for 50 to give the user a long pick list. Same asset-selection
-        // rules as resolveLatestAssetUrl — prefer .zip, fall back to assets[0].
-        const std::string api_url = "https://api.github.com/repos/" + slug + "/releases?per_page=50";
-        nlohmann::ordered_json payload;
-        const long http = getRequest(api_url, payload);
-        if (http != 200 || !payload.is_array()) return {};
-
-        std::vector<std::pair<std::string, std::string>> out;
-        out.reserve(payload.size());
-        for (const auto& rel : payload) {
-            if (!rel.is_object()) continue;
-            if (!rel.contains("tag_name") || !rel["tag_name"].is_string()) continue;
-            const std::string tag = rel["tag_name"].get<std::string>();
-            const std::string url = pickReleaseAssetUrl(rel);
-            if (!tag.empty() && !url.empty())
-                out.emplace_back(tag, url);
-        }
-        return out;
+        return links;
     }
 
     static bool matchesAssetSelector(const std::string& name, const std::string& selector)
@@ -615,27 +563,16 @@ namespace download {
         if (!payload.contains("assets") || !payload["assets"].is_array()) return {};
 
         const std::size_t extLen = preferExt.size();
-        std::string fallback;
         for (const auto& asset : payload["assets"]) {
-            if (!asset.contains("browser_download_url") || !asset["browser_download_url"].is_string()) continue;
-            const std::string url = asset["browser_download_url"].get<std::string>();
-            if (asset.contains("name") && asset["name"].is_string()) {
-                const std::string name = asset["name"].get<std::string>();
-                if (!assetSelector.empty()) {
-                    if (matchesAssetSelector(name, assetSelector)) return url;
-                    continue;
-                }
-                if (fallback.empty()) fallback = url;
-                if (extLen > 0 && name.size() >= extLen &&
-                    name.compare(name.size() - extLen, extLen, preferExt) == 0) {
-                    return url;
-                }
-            }
-            else if (assetSelector.empty() && fallback.empty()) {
-                fallback = url;
-            }
+            if (!asset.contains("name") || !asset["name"].is_string() ||
+                !asset.contains("browser_download_url") || !asset["browser_download_url"].is_string()) continue;
+            const auto& name = asset["name"].get_ref<const std::string&>();
+            const auto& url = asset["browser_download_url"].get_ref<const std::string&>();
+            if (!url.starts_with("https://github.com/") || !url.contains("/releases/download/")) continue;
+            if (extLen && !name.ends_with(preferExt)) continue;
+            if (matchesAssetSelector(name,assetSelector)) return url;
         }
-        return assetSelector.empty() ? fallback : std::string{};
+        return {};
     }
 
 }  // namespace download

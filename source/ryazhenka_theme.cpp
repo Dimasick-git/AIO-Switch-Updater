@@ -1,6 +1,8 @@
 #include "ryazhenka_theme.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include "ryazhenka_hand.hpp"
 
 #include "constants.hpp"
 #include "fs.hpp"
@@ -13,6 +15,9 @@ namespace {
 
 constexpr const char kConfigKey[] = "ryazhenka_palette";
 
+hand::Settings imported;
+bool follow = true;
+int blur = -1;
 PaletteId g_current = PaletteId::Ryazhenka;
 
 NVGcolor col(const Rgba& c) {
@@ -43,6 +48,8 @@ void saveToConfig(PaletteId id) {
         if (!cfg.is_object())
             cfg = nlohmann::ordered_json::object();
         cfg[kConfigKey] = paletteToString(id);
+        cfg["ryazhenka_follow_theme"] = follow;
+        cfg["ryazhenka_blur"] = blur;
         fs::writeJsonToFile(cfg, CONFIG_FILE);
     } catch (...) {
         log::warn("theme: failed to persist palette to config.json");
@@ -66,7 +73,7 @@ void writePaletteInto(brls::Theme* t, const Palette& p) {
 
     t->separatorColor = col(p.separator);
 
-    t->sidebarColor          = col(p.surface);
+    t->sidebarColor          = colA(p.surface, blurStrength() ? 184 : 255);
     t->activeTabColor        = col(p.accent);
     t->sidebarSeparatorColor = col(p.separator);
 
@@ -127,32 +134,65 @@ brls::LibraryViewsThemeVariantsWrapper* makeWrapper() {
     return new brls::LibraryViewsThemeVariantsWrapper(new RyazhenkaLight(), new RyazhenkaDark());
 }
 
+static void refresh() {
+    auto* wrapper = brls::Application::getThemeVariantsWrapper();
+    if (!wrapper) return;
+    auto apply = [](brls::Theme* t, Variant variant) {
+        writePaletteInto(t, follow && imported.valid ? imported.palette : getPalette(g_current, variant));
+    };
+    apply(wrapper->getLightTheme(), Variant::Light);
+    apply(wrapper->getDarkTheme(), Variant::Dark);
+}
+
+void tick() {
+    using namespace std::chrono;
+    static steady_clock::time_point due{};
+    auto now = steady_clock::now();
+    if (now < due || (!follow && blur >= 0)) return;
+    due = now + seconds(3);
+    try {
+        auto next = hand::load("sdmc:/config/ryazhahand/");
+        if (next.valid) imported = std::move(next);
+        else imported.strength = next.strength;
+        refresh();
+    } catch (...) { log::warn("Could not read RyazhaHand preferences"); }
+}
+
 void applyPalette(PaletteId id, bool persist) {
-    auto* wrap = brls::Application::getThemeVariantsWrapper();
-    if (!wrap) {
-        log::warn("theme: no theme wrapper installed — cannot apply palette");
-        return;
-    }
-    // Mutate BOTH variants so the result is correct regardless of which one the
-    // system selected at init; the live one repaints next frame.
-    writePaletteInto(wrap->getLightTheme(), getPalette(id, Variant::Light));
-    writePaletteInto(wrap->getDarkTheme(), getPalette(id, Variant::Dark));
-    g_current = id;
-    if (persist)
-        saveToConfig(id);
-    log::info(std::string("theme: applied palette ") + paletteToString(id));
+    follow = id == PaletteId::Follow;
+    if (!follow) g_current = id;
+    tick();
+    refresh();
+    if (persist) saveToConfig(g_current);
+}
+
+bool followsHand() { return follow; }
+std::string handName() { return imported.name; }
+int blurChoice() { return blur; }
+int blurStrength() { return blur < 0 ? imported.strength : blur; }
+void setBlurChoice(int choice) {
+    blur = std::clamp(choice, -1, 8);
+    tick();
+    refresh();
+    saveToConfig(g_current);
 }
 
 void loadAndApplyFromConfig() {
-    PaletteId id = PaletteId::Ryazhenka;
     try {
-        nlohmann::ordered_json cfg = fs::parseJsonFile(CONFIG_FILE);
-        if (cfg.is_object() && cfg.contains(kConfigKey) && cfg[kConfigKey].is_string())
-            id = paletteFromString(cfg[kConfigKey].get<std::string>());
-    } catch (...) {
-        // keep default
-    }
-    applyPalette(id, /*persist=*/false);
+        auto cfg = fs::parseJsonFile(CONFIG_FILE);
+        if (cfg.is_object()) {
+            if (cfg.contains(kConfigKey) && cfg[kConfigKey].is_string()) {
+                g_current = paletteFromString(cfg[kConfigKey].get<std::string>());
+                follow = false;
+            }
+            if (cfg["ryazhenka_follow_theme"].is_boolean())
+                follow = cfg["ryazhenka_follow_theme"].get<bool>();
+            if (cfg["ryazhenka_blur"].is_number_integer())
+                blur = std::clamp(cfg["ryazhenka_blur"].get<int>(), -1, 8);
+        }
+    } catch (...) {}
+    tick();
+    refresh();
 }
 
 PaletteId current() {
@@ -160,7 +200,7 @@ PaletteId current() {
 }
 
 const Palette& currentPalette() {
-    return getPalette(g_current, currentVariant());
+    return follow && imported.valid ? imported.palette : getPalette(g_current, currentVariant());
 }
 
 PaletteId next(PaletteId id) {

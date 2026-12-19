@@ -108,7 +108,7 @@
   },
   "main": {
     "getting": "{} 가져오기",
-    "firmware_text": "\u25c6 'https://darthsternie.net/switch-firmwares/' 에서 펌웨어 덤프. 다운로드가 완료되면, '/firmware'에 압축해제 됩니다. 그런 다음 Daybreak를 통해 업데이트를 설치할 수 있습니다.\n\u25c6 현재 펌웨어: ",
+    "firmware_text": "\u25c6 'THZoria/NX_Firmware' 에서 펌웨어 덤프. 다운로드가 완료되면, '/firmware'에 압축해제 됩니다. 그런 다음 Daybreak를 통해 업데이트를 설치할 수 있습니다.\n\u25c6 현재 펌웨어: ",
     "cheats_text": "\u25c6 'gbatemp.net'에서 매일 업데이트되는 치트 코드 아카이브를 다운로드합니다. 설치하지 않은 게임의 치트 코드는 SD 카드에 추출되지 않습니다. '도구→치트 메뉴'에서 특정 게임에 대한 치트 업데이트를 끌 수 있습니다.\n\u25c6 현재 치트 버전: ",
     "get_cheats": "GBAtemp.net 치트 아카이브 (ver {}) 다운로드",
     "get_cheats_gfx": "그래픽 향상 치트 다운로드",													   

@@ -1,6 +1,6 @@
 #include "download_payload_page.hpp"
 
-#include "confirm_page.hpp"
+#include "list_download_tab.hpp"
 #include "download.hpp"
 #include "fs.hpp"
 #include "progress_event.hpp"
@@ -21,28 +21,7 @@ DownloadPayloadPage::DownloadPayloadPage(const nlohmann::ordered_json& payloads)
 
     auto links = download::getLinksFromJson(payloads);
     if (links.size()) {
-        for (const auto& link : links) {
-            std::string url = link.second;
-            std::string path = std::string(BOOTLOADER_PL_PATH) + link.first;
-            std::string text("menus/common/download"_i18n + link.first + "menus/common/from"_i18n + url);
-            listItem = new brls::ListItem(link.first);
-            listItem->getClickEvent()->subscribe([text, url, path](brls::View* view) {
-                fs::createTree(BOOTLOADER_PL_PATH);
-                brls::StagedAppletFrame* stagedFrame = new brls::StagedAppletFrame();
-                stagedFrame->setTitle("menus/tools/getting_payload"_i18n);
-                stagedFrame->addStage(
-                    new ConfirmPage(stagedFrame, text));
-                stagedFrame->addStage(
-                    new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [url, path]() {
-                        const long status = download::downloadFile(url, path, OFF);
-                        ProgressEvent::instance().setStatusCode(status);
-                    }));
-                stagedFrame->addStage(
-                    new ConfirmPage_Done(stagedFrame, "menus/common/all_done"_i18n));
-                brls::Application::pushView(stagedFrame);
-            });
-            list->addView(listItem);
-        }
+        ListDownloadTab::appendLinks(*list,contentType::payloads,links);
     }
     else {
         notFound = new brls::Label(

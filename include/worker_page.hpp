@@ -2,6 +2,7 @@
 
 #include <borealis.hpp>
 #include <thread>
+#include <atomic>
 
 typedef std::function<void()> worker_func_t;
 
@@ -16,7 +17,8 @@ private:
     int progressValue = 0;
     bool workStarted = false;
     bool draw_page = true;
-    std::thread* workerThread;
+    std::atomic<bool> completed{false};
+    std::thread workerThread;
     worker_func_t workerFunc;
 
 public:

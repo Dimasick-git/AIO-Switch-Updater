@@ -129,14 +129,6 @@ int main(int argc, char* argv[])
         // the "бесконечная загрузка" the user reported.
         brls::Application::pushView(new ryazhenka::Splash([] {
             brls::Application::pushView(new MainFrame());
-            // NOTE: do NOT kick banner::refreshAsync() (or any detached
-            // curl/thread) from here. Even though the splash hands off ~2 s in,
-            // this is still the launch path and a detached curl thread here
-            // reintroduced the "Программа закрыта при запуске" crash (the exact
-            // class of bug ca62519 fixed by ripping every startup-time
-            // network/thread/service call out). The banner is instead fetched
-            // synchronously, on the main thread, from the MainFrame ctor's
-            // existing first-launch network section — safe and crash-free.
         }));
     }
     else {

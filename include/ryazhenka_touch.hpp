@@ -2,17 +2,11 @@
 
 /**
  * @file ryazhenka_touch.hpp
- * @brief Minimal touch input — turns a tap into a press-A on current focus.
+ * @brief Hit-test visible controls on the active Borealis page.
  * @author Dimasick-git
  *
- * borealis (this version, vendored as a submodule) has no touch / mouse
- * pipeline. Adding a fully-featured view-tree hit-tester would require
- * surgery on brls::View itself; this module ships the MVP instead: poll
- * libnx HidTouchScreenState once per frame and on tap-release synthesise
- * the equivalent of an A-button press on whichever view is currently
- * focused. The user navigates with the D-pad to set focus, then taps the
- * screen anywhere to confirm — every existing click handler in the app
- * runs untouched.
+ * A tap must start and end over the same control. A vertical drag moves
+ * focus through a scrollable list without activating the selected item.
  */
 
 namespace ryazhenka::touch {

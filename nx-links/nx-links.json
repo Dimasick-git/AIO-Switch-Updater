@@ -1,9 +1,10 @@
 {
   "_comment": "Ryazhenka Updater download catalogue. URL shapes understood by source/list_download_tab.cpp: (1) direct https URLs for assets with a stable filename; (2) '@latest_asset:OWNER/REPO[#ASSET_OR_GLOB]' — resolved at click time via api.github.com; an optional exact name or one '*' wildcard selects the intended asset strictly, otherwise the content type's preferred extension is used; (3) '@download_to:<DEST>:<URL_or_marker>' — single-file download to DEST, no extract, for .ovl / .nro; (4) '@reorg_ppsspp:OWNER/REPO' — like @latest_asset then moves PPSSPP_GL.nro to /switch/ and assets/ to /switch/ppsspp/. Versioned Atmosphere and Hekate assets use strict selectors so an unrelated ZIP cannot be installed.",
   "_schema_version": 2,
+  "_revision": 1,
   "cfws": {
     "Atmosphère": {
-      "Atmosphère RYZ — только для Ряженки": "@latest_asset:Dimasick-git/Atmosphere-RYZ#Ryazhenka-Atmosphere-RYZ-v*.zip",
+      "Atmosphère RYZ — только для Ряженки": "@latest_asset:Dimasick-git/Atmosphere-RYZ#ryazhenka-*.zip",
       "Atmosphère — оригинальная версия": "@latest_asset:Atmosphere-NX/Atmosphere"
     }
   },
@@ -23,7 +24,7 @@
   "custom": {
     "Компоненты Ряженки": {
       "Ryazhahand — меню оверлеев": "@latest_asset:Dimasick-git/Ryazhahand-Overlay",
-      "Sys-clk (RU) — модуль частот": "@latest_asset:Dimasick-git/Sys-clk",
+      "Sys-clk (RU) — модуль частот": "@latest_asset:Dimasick-git/Sys-clk#Ryazha-clk.zip",
       "Fizeau — цвет экрана": "@latest_asset:Dimasick-git/Fizeau",
       "EdiZon — сохранения и читы": "@latest_asset:Dimasick-git/EdiZon",
       "SwitchWave — медиаплеер": "@latest_asset:Dimasick-git/SwitchWave",
@@ -35,14 +36,14 @@
     },
     "Оверлеи Ряженки": {
       "Ryazha Status Monitor — оверлей": "@download_to:/switch/.overlays/Ryazha-Status-Monitor.ovl:https://github.com/Dimasick-git/Ryazha-Status-Monitor/releases/latest/download/Ryazha-Status-Monitor.ovl",
-      "FPSLocker — оверлей": "@download_to:/switch/.overlays/FPSLocker.ovl:https://github.com/Dimasick-git/FPSLocker/releases/latest/download/FPSLocker.ovl"
+      "FPSLocker — оверлей": "@latest_asset:Dimasick-git/FPSLocker#FPSLocker.zip"
     },
     "Системные настройки": {
       "Ryazhenka Tuner — настройки CFW": "@latest_asset:Dimasick-git/Ryazhenkabestcfw-Tuner"
     },
     "Приложения и AI": {
       "PPSSPP — эмулятор PSP": "@latest_asset:Dimasick-git/PPSSPP",
-      "RyazhaAI — AI-помощник": "@download_to:/switch/RyazhaAI/ryazha-ai.nro:@latest_asset:Dimasick-git/RyazhaAI"
+      "RyazhaAI — AI-помощник": "@download_to:/switch/RyazhaAI/ryazha-ai.nro:@latest_asset:Dimasick-git/RyazhaAI#ryazha-ai.nro"
     }
   }
 }

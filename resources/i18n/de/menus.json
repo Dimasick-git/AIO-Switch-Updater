@@ -100,7 +100,7 @@
   },
   "main": {
     "getting": "Herunterladen: {}",
-    "firmware_text": "\u25c6 Firmware von: 'https://darthsternie.net/switch-firmwares/' sobald die heruntergeladen wurde, wird sie in '/firmware' entpackt. Danach kannst du das Update mit Daybreak installieren.\n\u25c6 Momentane Firmware: ",
+    "firmware_text": "\u25c6 Firmware von: 'THZoria/NX_Firmware' sobald die heruntergeladen wurde, wird sie in '/firmware' entpackt. Danach kannst du das Update mit Daybreak installieren.\n\u25c6 Momentane Firmware: ",
     "cheats_text": "\u25c6 Lade ein täglich geupdatetes Archiv von 'gbatemp.net' runter. Cheats von Spielen, die du nicht besitzt, werden nicht entpackt. Du kannst Updates für ausgewählte Spiele unter 'Tools→Cheat Menü' deaktivieren.\n\u25c6 Momentane Cheatversion: ",
     "get_cheats": "Lade GBAtemp.net Cheatarchiv herunter (ver {})",
     "firmware": "Firmware",

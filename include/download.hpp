@@ -19,16 +19,9 @@ namespace download {
     /// browser_download_url by querying api.github.com/repos/<slug>/releases/latest.
     /// When `assetSelector` is supplied, it must match the desired release asset
     /// exactly or by one '*' wildcard; no unrelated asset is used as a fallback.
-    /// Otherwise, the first asset ending in `preferExt` (default ".zip") is used,
-    /// then assets[0]. This keeps versioned GitHub asset filenames usable while
-    /// allowing Ryazhenka to select its own branded archive deterministically.
+    /// Only assets matching preferExt (default ".zip") are eligible, including
+    /// when a selector is present. Never use a checksum file or unrelated binary.
     /// Returns empty string on any failure (network, parse, selector mismatch).
     std::string resolveLatestAssetUrl(const std::string& slug, const std::string& preferExt = ".zip", const std::string& assetSelector = "");
-
-    /// Returns up to ~50 releases for `<slug>` as (tag_name, zip_url) pairs,
-    /// freshest first. Each release's URL is picked the same way
-    /// resolveLatestAssetUrl picks (.zip preferred, else assets[0]). Empty
-    /// vector on any failure (network, parse, no releases).
-    std::vector<std::pair<std::string, std::string>> resolveAllReleases(const std::string& slug);
 
 }  // namespace download

@@ -102,7 +102,7 @@
   },
   "main": {
     "getting": "取得中 {}",
-    "firmware_text": "\u25c6 ファームウェアは'https://darthsternie.net/switch-firmwares/'からダンプされます。\nダウンロードすると、「/firmware」に抽出されます。その後、Daybreakを介してアップデートをインストールする事ができます。\n\u25c6 現在のファームウェア: ",
+    "firmware_text": "\u25c6 ファームウェアは'THZoria/NX_Firmware'からダンプされます。\nダウンロードすると、「/firmware」に抽出されます。その後、Daybreakを介してアップデートをインストールする事ができます。\n\u25c6 現在のファームウェア: ",
     "cheats_text": "\u25c6 これにより、毎日更新されるチートコードのアーカイブが「gbatemp.net」からダウンロードされます。インストールをしていないゲームのチートコードはSDカードに抽出されません。「ツール→チートメニュー」で特定のゲームのチートのアップデートをオフにする事ができます。\n\u25c6 現在のチートバージョン: ",
     "get_cheats": "GBAtemp.net チートアーカイブをダウンロード (ver {})",
     "get_all_cheats:": "GBAtemp.net チートアーカイブをダウンロードする",

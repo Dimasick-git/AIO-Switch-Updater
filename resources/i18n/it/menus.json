@@ -104,7 +104,7 @@
   },
   "main": {
     "getting": "Ottengo {}",
-    "firmware_text": "\u25c6 Dump del Firmware da 'https://darthsternie.net/switch-firmwares/'. Una volta scaricato, sarà estratto in '/firmware'. Puoi installare l'aggiornamento tramite Daybreak.\n\u25c6 FW attuale: ",
+    "firmware_text": "\u25c6 Dump del Firmware da 'THZoria/NX_Firmware'. Una volta scaricato, sarà estratto in '/firmware'. Puoi installare l'aggiornamento tramite Daybreak.\n\u25c6 FW attuale: ",
     "cheats_text": "\u25c6 Questo scaricherà quotidianamente un archivio di cheat da 'gbatemp.net'. I cheat per i giochi non installati non saranno estratti sulla tua scheda SD. Puoi disabilitare l'aggiornamento dei cheat in 'Strumenti→Menu cheat'.\n\u25c6 Versione cheat corrente: ",
     "get_cheats": "Scarica cheat da GBAtemp.net (ver {})",
     "get_all_cheats:": "Scarica cheat da GBAtemp.net",

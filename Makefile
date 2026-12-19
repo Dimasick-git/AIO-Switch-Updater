@@ -22,7 +22,7 @@ DATA		:=	data
 INCLUDES	:=	include /lib/borealis/library/include/borealis/extern/nlohmann
 APP_TITLE	:=	Ryazhenka Updater
 APP_AUTHOR	:=	Dimasick-git
-APP_VERSION :=	2.24.3
+APP_VERSION :=	1.25.0
 TARGET		:=	ryazhenka-updater
 
 ROMFS				:=	resources
@@ -50,7 +50,7 @@ CFLAGS	+=	$(INCLUDE) -D__SWITCH__ \
 			-DAPP_TITLE="\"$(APP_TITLE)\"" -DAPP_TITLE_LOWER="\"$(TARGET)\""
 
 
-CXXFLAGS	:= $(CFLAGS) -std=gnu++23 -fexceptions -Wno-reorder
+CXXFLAGS	:= $(CFLAGS) $(LOCAL_CXXFLAGS) -std=gnu++23 -fexceptions -Wno-reorder
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
@@ -159,14 +159,25 @@ all: $(BUILD)
 
 $(ROMFS):
 	@[ -d $@ ] || mkdir -p $@
+	@cp -p $(CURDIR)/nx-links/nx-links.json $(CURDIR)/$(ROMFS)/nx-links.json
 	@cp -rf $(CURDIR)/$(ROMFS)/i18n/zh-CN/. $(CURDIR)/$(ROMFS)/i18n/zh-Hans/
 	@cp -rf $(CURDIR)/$(ROMFS)/i18n/zh-TW/. $(CURDIR)/$(ROMFS)/i18n/zh-Hant/
-	@$(MAKE) -C $(CURDIR)/TegraExplorer -f $(CURDIR)/scripts/ryazhenka/tegraexplorer.override.mk
+	@$(MAKE) -C $(CURDIR)/TegraExplorer -f $(CURDIR)/scripts/ryazhenka/tegraexplorer.override.mk output/TegraExplorer.bin
 	@cp $(CURDIR)/TegraExplorer/output/TegraExplorer.bin $(CURDIR)/$(ROMFS)/aio_rcm.bin
 # @$(MAKE) -C $(CURDIR)/aiosu-forwarder -f $(CURDIR)/aiosu-forwarder/Makefile
 	@cp $(CURDIR)/aiosu-forwarder/aiosu-forwarder.nro $(CURDIR)/$(ROMFS)/aiosu-forwarder.nro
 
-$(BUILD): $(ROMFS)
+# Inject the layer boundary into a build-local copy of pinned Borealis.
+# Keep the upstream submodule unchanged and fail if its draw loop changes.
+$(BUILD)/application.cpp: $(BOREALIS_PATH)/library/lib/application.cpp Makefile
+	@mkdir -p $(BUILD)
+	@echo 'struct NVGcontext; void drawUpdaterGlass(NVGcontext*,int,int,float,float,bool); void releaseUpdaterGlass();' > $@.tmp
+	@sed -e '/view->frame(\&frameContext);/i\        if (i + 1 == viewsToDraw.size()) drawUpdaterGlass(Application::vg, Application::windowWidth, Application::windowHeight, frameContext.pixelRatio, Application::windowScale, i != 0);' \
+	     -e '/Application::clear();/a\    releaseUpdaterGlass();' $< >> $@.tmp
+	@grep -q 'drawUpdaterGlass(Application::vg' $@.tmp && grep -q '^    releaseUpdaterGlass();' $@.tmp
+	@mv $@.tmp $@
+
+$(BUILD): $(ROMFS) $(BUILD)/application.cpp
 	@[ -d $@ ] || mkdir -p $@
 	@MSYS2_ARG_CONV_EXCL="-D;$(MSYS2_ARG_CONV_EXCL)" $(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -193,6 +204,8 @@ DEPENDS	:=	$(OFILES:.o=.d)
 ifeq ($(strip $(APP_JSON)),)
 
 all	:	$(OUTPUT).nro
+
+$(OUTPUT).nro: $(TOPDIR)/nx-links/nx-links.json $(wildcard $(TOPDIR)/resources/i18n/*/menus.json)
 
 ifeq ($(strip $(NO_NACP)),)
 $(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp

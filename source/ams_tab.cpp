@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "confirm_page.hpp"
+#include "list_download_tab.hpp"
 #include "current_cfw.hpp"
 #include "dialogue_page.hpp"
 #include "download.hpp"
@@ -68,7 +69,7 @@ bool AmsTab::CreateDownloadItems(const nlohmann::ordered_json& cfw_links, bool h
             listItem->setHeight(LISTITEM_HEIGHT);
             listItem->getClickEvent()->subscribe([this, text, text_hekate, url, hekate_url, hekate, pack, ams, ryazhenkaOnly](brls::View* view) {
                 if (!erista && !std::filesystem::exists(MARIKO_PAYLOAD_PATH)) {
-                    brls::Application::crash("menus/errors/mariko_payload_missing"_i18n);
+                    util::showDialogBoxInfo("menus/errors/mariko_payload_missing"_i18n);
                     return;
                 }
                 const std::string resolvedUrl = resolveReleaseMarker(url);
@@ -165,6 +166,16 @@ AmsTab_Custom::AmsTab_Custom(const nlohmann::ordered_json& nxlinks, const bool e
 
 void AmsTab_Custom::CreateLists()
 {
+    // Keep the packaged catalogue separate from user-defined links and their delete actions.
+    const auto groups=util::getValueFromKey(this->nxlinks,"custom");
+    if (groups.is_object()) {
+        for (auto it=groups.begin();it!=groups.end();++it) {
+            const auto links=download::getLinksFromJson(*it);
+            if (links.empty()) continue;
+            this->addView(new brls::Header(it.key()));
+            ListDownloadTab::appendLinks(*this,contentType::custom,links);
+        }
+    }
     this->addView(new brls::Label(
         brls::LabelStyle::DESCRIPTION,
         fmt::format("menus/ams_update/custom_packs_label"_i18n, CUSTOM_PACKS_PATH),

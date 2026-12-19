@@ -22,6 +22,7 @@ enum class PaletteId {
     Ocean,      // deep blue + teal
     Standard,   // the original Horizon-style neutral palette (white + cyan)
     Slate,      // muted grey, no warm tint — neutral / professional
+    Follow,
 };
 
 enum class Variant {

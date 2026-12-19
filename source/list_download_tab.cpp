@@ -32,36 +32,6 @@ bool isRyazhenkaOnlyUpdate(const std::string& title)
     return title.find("только для Ряженки") != std::string::npos;
 }
 
-bool prepareRyazhenkaHekateInstall()
-{
-    // Remove only files owned by the Hekate-RYZ release before extracting it.
-    // User-created boot entries, payloads, themes and any additional ini files
-    // are deliberately preserved.
-    constexpr const char* managedPaths[] = {
-        "/bootloader/update.bin",
-        "/bootloader/sys",
-        "/bootloader/res",
-        "/bootloader/hekate_ipl.ini",
-        "/bootloader/nyx.ini",
-        "/bootloader/ini/more_configs.ini",
-        "/bootloader/payloads/Lockpick_RCM.bin",
-        "/bootloader/payloads/TegraExplorer.bin",
-        "/payload.bin",
-    };
-
-    std::error_code ec;
-    for (const char* path : managedPaths) {
-        ec.clear();
-        std::filesystem::remove_all(path, ec);
-        if (ec) {
-            ryazhenka::log::error(std::string("Cannot prepare Hekate-RYZ file ") + path + ": " + ec.message());
-            ProgressEvent::instance().setStatusCode(507);
-            return false;
-        }
-    }
-    return true;
-}
-
 }  // namespace
 
 ListDownloadTab::ListDownloadTab(const contentType type, const nlohmann::ordered_json& nxlinks) : brls::List(), type(type), nxlinks(nxlinks)
@@ -92,29 +62,71 @@ ListDownloadTab::ListDownloadTab(const contentType type, const nlohmann::ordered
         this->createList(contentType::payloads);
     }
 
-    // Firmware: the full version list is fetched + shown directly (no "latest"
-    // shortcut, no extra tap). The fetch is a network call, so it is deferred to
-    // willAppear() — doing it here would block app launch (this tab is built in
-    // the MainFrame ctor). populateFirmwareList() runs once, the first time the
-    // user actually opens the firmware tab.
+    if (type == contentType::fw) {
+        reload = new brls::ListItem("menus/main/refresh_versions"_i18n);
+        reload->setHeight(LISTITEM_HEIGHT);
+        reload->getClickEvent()->subscribe([this](brls::View*) { startFirmwareRequest(); });
+        addView(reload);
+    }
 }
 
 void ListDownloadTab::willAppear(bool resetState)
 {
     brls::List::willAppear(resetState);
-    if (this->type == contentType::fw && !this->firmwarePopulated) {
-        this->firmwarePopulated = true;
-        this->populateFirmwareList();
+    if (type != contentType::fw || firmwarePopulated) return;
+    auto cached = ryazhenka::catalog::cachedReleases();
+    if (!cached.empty()) {
+        populateFirmwareList(cached);
+        reload->setValue("menus/main/saved_versions"_i18n, true, false);
     }
+    startFirmwareRequest();
 }
 
-void ListDownloadTab::populateFirmwareList()
+void ListDownloadTab::willDisappear(bool resetState)
 {
-    const auto releases = download::resolveAllReleases("THZoria/NX_Firmware");
+    if (fetching) {
+        firmwareRequest.cancel();
+        fetching = false;
+        reload->setValue(firmwarePopulated ? "menus/main/saved_versions"_i18n : "", true, false);
+    }
+    brls::List::willDisappear(resetState);
+}
+
+void ListDownloadTab::startFirmwareRequest()
+{
+    if (fetching) return;
+    fetching = true;
+    reload->setValue("menus/common/downloading"_i18n, true, false);
+    firmwareRequest.start(std::string("https://api.github.com/repos/") +
+                          ryazhenka::catalog::kReleaseRepo + "/releases?per_page=50");
+}
+
+void ListDownloadTab::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned height,
+                           brls::Style* style, brls::FrameContext* ctx)
+{
+    brls::List::draw(vg, x, y, width, height, style, ctx);
+    if (!fetching) return;
+    nlohmann::ordered_json payload;
+    if (!firmwareRequest.poll(payload)) return;
+    fetching = false;
+    auto releases = ryazhenka::catalog::processReleases(payload);
     if (releases.empty()) {
-        this->displayNotFound();
+        reload->setValue(firmwarePopulated ? "menus/main/saved_versions"_i18n : "menus/main/retry_versions"_i18n, true, false);
         return;
     }
+    reload->setValue(std::to_string(releases.size()), false, false);
+    populateFirmwareList(releases);
+}
+
+void ListDownloadTab::populateFirmwareList(const ryazhenka::catalog::Links& releases)
+{
+    // The description and refresh action stay mounted. Do not delete the current focus.
+    while (getViewsCount() > 2) {
+        const auto last = getViewsCount()-1;
+        if (brls::Application::getCurrentFocus() == getChild(last)) brls::Application::giveFocus(reload);
+        removeView(last);
+    }
+    firmwarePopulated = true;
     for (const auto& [tag, url] : releases) {
         const std::string capturedTag = tag;
         const std::string capturedUrl = url;
@@ -154,160 +166,136 @@ void ListDownloadTab::createList(contentType type)
     else
         links = download::getLinksFromJson(util::getValueFromKey(this->nxlinks, contentTypeNames[(int)type].data()));
 
-    if (links.size()) {
-        for (const auto& link : links) {
-            const std::string title = link.first;
-            const std::string url = link.second;
-            const bool ryazhenkaOnly = isRyazhenkaOnlyUpdate(title);
-            std::string text("menus/common/download"_i18n + title + "menus/common/from"_i18n + url);
+    if (links.empty()) this->displayNotFound();
+    else appendLinks(*this, type, links);
+}
+
+void ListDownloadTab::appendLinks(brls::List& list, contentType type, const ryazhenka::catalog::Links& links)
+{
+    for (const auto& link : links) {
+        const std::string title = link.first;
+        const std::string url = link.second;
+        const bool ryazhenkaOnly = isRyazhenkaOnlyUpdate(title);
+        auto* listItem = new brls::ListItem(title);
+        listItem->setHeight(LISTITEM_HEIGHT);
+        listItem->getClickEvent()->subscribe([type, ryazhenkaOnly, url, title](brls::View*) {
+            // Three URL markers are recognised in nx-links.json. They all
+            // resolve at click time (not at MainFrame ctor) so launch is
+            // never blocked on a network call.
+            //
+            //   @latest_asset:OWNER/REPO
+            //     → query api.github.com/.../releases/latest, take the
+            //       first .zip asset (fallback assets[0]). Standard
+            //       extract-to-SD-root flow.
+            //
+            //   @download_to:<DEST_PATH>:<REST>
+            //     → REST may be another marker or a direct URL. Download
+            //       the resolved URL to DEST_PATH (parent dirs created
+            //       automatically), no extract. Used for single-file
+            //       drops like /switch/.overlays/foo.ovl or
+            //       /switch/RyazhaAI/ryazha-ai.nro.
+            //
+            //   @reorg_ppsspp:OWNER/REPO
+            //     → resolve like @latest_asset, do the standard extract,
+            //       then move /PPSSPP_GL.nro → /switch/PPSSPP_GL.nro and
+            //       /assets → /switch/ppsspp/assets so the emulator
+            //       lands where it expects.
+            std::string resolved = url;
+            std::string download_to;    // non-empty → skip extract, single-file path
+            bool ppsspp_reorg = false;
+
+            if (resolved.compare(0, 13, "@download_to:") == 0) {
+                const std::string rest = resolved.substr(13);
+                const auto sep = rest.find(':');
+                if (sep == std::string::npos) {
+                    util::showDialogBoxInfo("Malformed @download_to: marker in nx-links.json");
+                    return;
+                }
+                download_to = rest.substr(0, sep);
+                if (!ryazhenka::catalog::validDestination(download_to,contentTypeNames[(int)type])) {
+                    util::showDialogBoxInfo("menus/main/links_not_found"_i18n);
+                    return;
+                }
+                resolved = rest.substr(sep + 1);
+            }
+            if (resolved.compare(0, 14, "@reorg_ppsspp:") == 0) {
+                ppsspp_reorg = true;
+                resolved = "@latest_asset:" + resolved.substr(14);
+            }
+            if (resolved.compare(0, 14, "@latest_asset:") == 0) {
+                const std::string repoAndAsset = resolved.substr(14);
+                const auto selectorPos = repoAndAsset.find('#');
+                const std::string repo = repoAndAsset.substr(0, selectorPos);
+                const std::string selector = selectorPos == std::string::npos ? "" : repoAndAsset.substr(selectorPos + 1);
+                // Payloads / hekate IPL want the raw .bin asset, not the
+                // .zip the archive flow unpacks. Everything else prefers
+                // the .zip artefact (the default).
+                const std::string preferExt =
+                    download_to.empty() ? ".zip" : std::filesystem::path(download_to).extension().string();
+                resolved = download::resolveLatestAssetUrl(repo, preferExt, selector);
+                if (resolved.empty()) {
+                    util::showDialogBoxInfo(fmt::format("menus/errors/no_internet_url"_i18n, repo));
+                    return;
+                }
+            }
+
+            if (!resolved.starts_with("https://github.com/") ||
+                ((type==contentType::payloads || type==contentType::hekate_ipl) && download_to.empty())) {
+                util::showDialogBoxInfo("menus/main/links_not_found"_i18n);
+                return;
+            }
+            std::string text("menus/common/download"_i18n + title + "menus/common/from"_i18n + resolved);
+            if (!download_to.empty()) text += "\n\n" + download_to;
             if (ryazhenkaOnly) text += RyazhenkaOnlyWarning;
-            listItem = new brls::ListItem(title);
-            listItem->setHeight(LISTITEM_HEIGHT);
-            listItem->getClickEvent()->subscribe([this, type, text, url, title](brls::View* view) {
-                // Three URL markers are recognised in nx-links.json. They all
-                // resolve at click time (not at MainFrame ctor) so launch is
-                // never blocked on a network call.
-                //
-                //   @latest_asset:OWNER/REPO
-                //     → query api.github.com/.../releases/latest, take the
-                //       first .zip asset (fallback assets[0]). Standard
-                //       extract-to-SD-root flow.
-                //
-                //   @download_to:<DEST_PATH>:<REST>
-                //     → REST may be another marker or a direct URL. Download
-                //       the resolved URL to DEST_PATH (parent dirs created
-                //       automatically), no extract. Used for single-file
-                //       drops like /switch/.overlays/foo.ovl or
-                //       /switch/RyazhaAI/ryazha-ai.nro.
-                //
-                //   @reorg_ppsspp:OWNER/REPO
-                //     → resolve like @latest_asset, do the standard extract,
-                //       then move /PPSSPP_GL.nro → /switch/PPSSPP_GL.nro and
-                //       /assets → /switch/ppsspp/assets so the emulator
-                //       lands where it expects.
-                std::string resolved = url;
-                std::string download_to;    // non-empty → skip extract, single-file path
-                bool ppsspp_reorg = false;
-
-                if (resolved.compare(0, 13, "@download_to:") == 0) {
-                    const std::string rest = resolved.substr(13);
-                    const auto sep = rest.find(':');
-                    if (sep == std::string::npos) {
-                        util::showDialogBoxInfo("Malformed @download_to: marker in nx-links.json");
-                        return;
-                    }
-                    download_to = rest.substr(0, sep);
-                    resolved = rest.substr(sep + 1);
-                }
-                if (resolved.compare(0, 14, "@reorg_ppsspp:") == 0) {
-                    ppsspp_reorg = true;
-                    resolved = "@latest_asset:" + resolved.substr(14);
-                }
-                if (resolved.compare(0, 14, "@latest_asset:") == 0) {
-                    const std::string repoAndAsset = resolved.substr(14);
-                    const auto selectorPos = repoAndAsset.find('#');
-                    const std::string repo = repoAndAsset.substr(0, selectorPos);
-                    const std::string selector = selectorPos == std::string::npos ? "" : repoAndAsset.substr(selectorPos + 1);
-                    // Payloads / hekate IPL want the raw .bin asset, not the
-                    // .zip the archive flow unpacks. Everything else prefers
-                    // the .zip artefact (the default).
-                    const std::string preferExt =
-                        (type == contentType::payloads || type == contentType::hekate_ipl)
-                            ? ".bin" : ".zip";
-                    resolved = download::resolveLatestAssetUrl(repo, preferExt, selector);
-                    if (resolved.empty()) {
-                        util::showDialogBoxInfo(fmt::format("menus/errors/no_internet_url"_i18n, repo));
-                        return;
-                    }
-                }
-
-                brls::StagedAppletFrame* stagedFrame = new brls::StagedAppletFrame();
-                stagedFrame->setTitle(fmt::format("menus/main/getting"_i18n, contentTypeNames[(int)type].data()));
-                stagedFrame->addStage(new ConfirmPage(stagedFrame, text));
-                if (type == contentType::fw) {
-                    std::string contentsPath = util::getContentsPath();
-                    for (const auto& tid : {"0100000000001000", "0100000000001007", "0100000000001013"}) {
-                        if (std::filesystem::exists(contentsPath + tid) && !std::filesystem::is_empty(contentsPath + tid)) {
-                            stagedFrame->addStage(new DialoguePage_confirm(stagedFrame, "menus/main/theme_warning"_i18n));
-                        }
-                    }
-                }
-
-                if (!download_to.empty()) {
-                    // @download_to: single-file flow, no extract. Used for
-                    // .ovl drops into /switch/.overlays/ and for the
-                    // RyazhaAI .nro into /switch/RyazhaAI/.
+            auto* stagedFrame = new brls::StagedAppletFrame();
+            stagedFrame->setTitle(fmt::format("menus/main/getting"_i18n, contentTypeNames[(int)type].data()));
+            stagedFrame->addStage(new ConfirmPage(stagedFrame, text));
+            if (!download_to.empty()) {
+                // @download_to: single-file flow, no extract. Used for
+                // .ovl drops into /switch/.overlays/ and for the
+                // RyazhaAI .nro into /switch/RyazhaAI/.
+                stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [resolved, download_to]() {
                     fs::createTree(std::filesystem::path(download_to).parent_path().string() + "/");
-                    stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [resolved, download_to]() {
-                        long sc = download::downloadFile(resolved, download_to, OFF);
-                        ProgressEvent::instance().setStatusCode(sc);
-                    }));
-                }
-                else if (type != contentType::payloads && type != contentType::hekate_ipl) {
-                    if (type != contentType::cheats || (this->newCheatsVer != this->currentCheatsVer && this->newCheatsVer != "offline")) {
-                        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [this, type, resolved]() { util::downloadArchive(resolved, type); }));
-                    }
-                    stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, [this, type, title]() {
-                        if (type == contentType::bootloaders && title == RyazhenkaHekateTitle) {
-                            // Do not remove anything unless the download is a valid ZIP.
-                            if (!util::isArchive(BOOTLOADER_FILENAME)) {
-                                ProgressEvent::instance().setStatusCode(406);
-                                return;
-                            }
-                            if (!prepareRyazhenkaHekateInstall()) return;
+                    // downloadFile stages beside the destination and handles FAT replacement.
+                    ProgressEvent::instance().setStatusCode(download::downloadFile(resolved, download_to, OFF));
+                }));
+            }
+            else {
+                stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [type, resolved]() { util::downloadArchive(resolved, type); }));
+                stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, [type, title]() {
+                    if (type == contentType::bootloaders && title == RyazhenkaHekateTitle) {
+                        // Do not remove anything unless the download is a valid ZIP.
+                        if (!util::isArchive(BOOTLOADER_FILENAME)) {
+                            ProgressEvent::instance().setStatusCode(406);
+                            return;
                         }
-                        util::extractArchive(type, this->newCheatsVer);
-                    }));
-                    if (ppsspp_reorg) {
-                        // Upstream PPSSPP.zip extracts /PPSSPP_GL.nro and
-                        // /assets/* at SD root; the emulator expects them at
-                        // /switch/PPSSPP_GL.nro and /switch/ppsspp/assets/.
-                        // Move them after extract; create parents if missing.
-                        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, []() {
-                            std::error_code ec;
-                            std::filesystem::create_directories("/switch", ec);
-                            std::filesystem::create_directories("/switch/ppsspp", ec);
-                            if (std::filesystem::exists("/PPSSPP_GL.nro", ec)) {
-                                std::filesystem::rename("/PPSSPP_GL.nro", "/switch/PPSSPP_GL.nro", ec);
-                            }
-                            if (std::filesystem::is_directory("/assets", ec)) {
-                                std::filesystem::rename("/assets", "/switch/ppsspp/assets", ec);
-                            }
-                            ProgressEvent::instance().setStatusCode(200);
-                        }));
+                        // Never pre-delete boot files or directories before extraction.
                     }
-                }
-                else if (type == contentType::payloads) {
-                    fs::createTree(BOOTLOADER_PL_PATH);
-                    std::string path = std::string(BOOTLOADER_PL_PATH) + title;
-                    stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [resolved, path]() {
-                        long sc = download::downloadFile(resolved, path, OFF);
-                        ProgressEvent::instance().setStatusCode(sc);
+                    util::extractArchive(type, type==contentType::cheats ? "latest" : "");
+                }));
+                if (ppsspp_reorg) {
+                    // Upstream PPSSPP.zip extracts /PPSSPP_GL.nro and
+                    // /assets/* at SD root; the emulator expects them at
+                    // /switch/PPSSPP_GL.nro and /switch/ppsspp/assets/.
+                    // Move them after extract; create parents if missing.
+                    stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, []() {
+                        std::error_code ec;
+                        std::filesystem::create_directories("/switch", ec);
+                        std::filesystem::create_directories("/switch/ppsspp", ec);
+                        if (std::filesystem::exists("/PPSSPP_GL.nro", ec)) {
+                            std::filesystem::rename("/PPSSPP_GL.nro", "/switch/PPSSPP_GL.nro", ec);
+                        }
+                        if (std::filesystem::is_directory("/assets", ec)) {
+                            std::filesystem::rename("/assets", "/switch/ppsspp/assets", ec);
+                        }
+                        ProgressEvent::instance().setStatusCode(200);
                     }));
                 }
-                else if (type == contentType::hekate_ipl) {
-                    fs::createTree(BOOTLOADER_PATH);
-                    std::string path = std::string(BOOTLOADER_PATH) + title;
-                    stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [resolved, path]() {
-                        long sc = download::downloadFile(resolved, path, OFF);
-                        ProgressEvent::instance().setStatusCode(sc);
-                    }));
-                }
-
-                std::string doneMsg = "menus/common/all_done"_i18n;
-                if (type == contentType::fw && std::filesystem::exists(DAYBREAK_PATH)) {
-                        stagedFrame->addStage(new DialoguePage_fw(stagedFrame, doneMsg));
-                }
-                else {
-                    stagedFrame->addStage(new ConfirmPage_Done(stagedFrame, doneMsg));
-                }
-                brls::Application::pushView(stagedFrame);
-            });
-            this->addView(listItem);
-        }
-    }
-    else {
-        this->displayNotFound();
+            }
+            stagedFrame->addStage(new ConfirmPage_Done(stagedFrame, "menus/common/all_done"_i18n));
+            brls::Application::pushView(stagedFrame);
+        });
+        list.addView(listItem);
     }
 }
 
