@@ -7,7 +7,7 @@
     "version_check_running": "Проверяем версии тулзов Ряженки…",
     "version_check_done": "Проверка версий завершена",
     "install_pack": "Установить пак Ряженки",
-    "install_pack_confirm": "Скачать и установить актуальный пак Ряженки (Atmosphere, Hekate, sigpatches, тулзы)? Архив будет распакован в корень SD-карты, поверх существующих файлов.",
+    "install_pack_confirm": "Обновить Ряженку на SD-карте? NXThemes Installer, его патчи и активные темы будут перенесены в /Ryazhenka-backups. Скачанные темы и сохранения останутся на месте.",
     "system_info_title": "О системе",
     "show_log": "Показать лог приложения",
     "log_empty": "Файл лога пустой или отсутствует. Включите \"verbose_log\": true в /config/aio-switch-updater/config.json и перезапустите приложение.",

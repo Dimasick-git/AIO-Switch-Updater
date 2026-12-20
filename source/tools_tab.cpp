@@ -1,4 +1,5 @@
 #include "tools_tab.hpp"
+#include "nx_cleanup.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -147,6 +148,13 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
             ryazhenka::log::info("pack installer: extracting Ryazhenkabestcfw.zip");
             util::extractArchive(contentType::custom);
             if (ProgressEvent::instance().getStatusCode() == 200) {
+                auto result = nx_cleanup::run("/", false);
+                if (!result.failed.empty()) {
+                    ryazhenka::log::warn("NXThemes cleanup failed: " + result.failed);
+                    ProgressEvent::instance().setStatusCode(500);
+                    return;
+                }
+                if (result.moved) ryazhenka::log::info("NXThemes backup: " + result.backup);
                 // The ZIP is resolved from GitHub latest; refresh its tag after
                 // extraction so a stale launch-time cache is never recorded as
                 // the version actually installed on the SD card.
