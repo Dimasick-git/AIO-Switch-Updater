@@ -1,4 +1,5 @@
 #include "extract.hpp"
+#include "ryazhenka_kip.hpp"
 
 #include <dirent.h>
 #include <minizip/unzip.h>
@@ -140,6 +141,43 @@ namespace extract {
         }
     }  // namespace
 
+    static bool keepConfiguredLoader(unzFile zip)
+    {
+        using namespace ryazhenka::kip;
+        constexpr auto dir = "/config/ryazha-clk/kip/";
+        std::error_code ec;
+        for (auto name : {"parked.bin", "restore.flag"})
+            if (std::filesystem::exists(std::string(dir) + name, ec) || ec) return false;
+
+        auto read = [](const std::string& path, size_t limit) -> Bytes {
+            std::ifstream f(path, std::ios::binary | std::ios::ate);
+            if (!f || f.tellg() <= 0 || f.tellg() > std::streamoff(limit)) return {};
+            Bytes data(static_cast<size_t>(f.tellg()));
+            f.seekg(0);
+            if (!f.read(reinterpret_cast<char*>(data.data()), data.size())) return {};
+            return data;
+        };
+        unz_file_info info{};
+        if (unzLocateFile(zip, "config/ryazha-clk/kip/restore.flag", 1) != UNZ_OK ||
+            unzGetCurrentFileInfo(zip, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK ||
+            info.uncompressed_size != 0 ||
+            unzLocateFile(zip, "atmosphere/kips/rcu.kip", 1) != UNZ_OK ||
+            unzGetCurrentFileInfo(zip, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK ||
+            !info.uncompressed_size || info.uncompressed_size > 2 * 1024 * 1024) return false;
+        Bytes incoming(info.uncompressed_size);
+        if (unzOpenCurrentFile(zip) != UNZ_OK) return false;
+        size_t off = 0;
+        while (off < incoming.size()) {
+            int n = unzReadCurrentFile(zip, incoming.data() + off, incoming.size() - off);
+            if (n <= 0) break;
+            off += n;
+        }
+        if (unzCloseCurrentFile(zip) != UNZ_OK || off != incoming.size()) return false;
+        return sameLoader(read("/atmosphere/kips/rcu.kip", incoming.size()), incoming,
+                          read(std::string(dir) + "current.bin", 13392),
+                          read(std::string(dir) + "factory.bin", 13392));
+    }
+
     bool extract(const std::string& archivePath, const std::string& workingPath, bool preserveInis, std::function<void()> func)
     {
         if (!ensureAvailableStorage(archivePath)) {
@@ -167,6 +205,13 @@ namespace extract {
 
         std::set<std::string> ignoreList = fs::readLineByLine(FILES_IGNORE);
         std::string appPath = util::getAppPath();
+        const bool keepKip = workingPath == "/" && keepConfiguredLoader(zfile);
+        if (unzGoToFirstFile(zfile) != UNZ_OK) {
+            unzClose(zfile);
+            ProgressEvent::instance().setStatusCode(406);
+            return false;
+        }
+        if (keepKip) brls::Logger::info("Preserving identical Ryazha-clk loader and active profile");
 
         for (uLong i = 0; i < gi.number_entry; ++i) {
             char szFilename[0x301] = "";
@@ -182,7 +227,9 @@ namespace extract {
                 unzCloseCurrentFile(zfile);
                 break;
             }
-            if (appPath != filename) {
+            const bool kept = keepKip && (filename == "/atmosphere/kips/rcu.kip" ||
+                                          filename == "/config/ryazha-clk/kip/restore.flag");
+            if (!kept && appPath != filename) {
                 if ((preserveInis == true && filename.substr(filename.length() - 4) == ".ini") || std::find_if(ignoreList.begin(), ignoreList.end(), [&filename](std::string ignored) {
                                                                                                                     u8 res = filename.find(ignored);
                                                                                                                     return (res == 0 || res == 1); }) != ignoreList.end()) {

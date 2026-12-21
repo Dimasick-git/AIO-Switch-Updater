@@ -54,6 +54,11 @@ jobs:
           done
           apt-get install -y build-essential zip python3
 
+      - name: Verify loader preservation
+        run: |
+          g++ -std=c++17 -Iinclude tests/kip_update.cpp -o /tmp/test-kip
+          /tmp/test-kip
+
       - name: Read APP_VERSION from Makefile
         id: version
         run: |

@@ -7,16 +7,16 @@
 
 > Homebrew updater for the **Ryazhenka** custom-firmware pack for Nintendo Switch.
 
-## Ryazhenka Updater 1.25.1
+## Ryazhenka Updater 1.25.2
 
-[Скачать Ryazhenka_AIO.zip](https://github.com/Dimasick-git/AIO-Switch-Updater/releases/download/v1.25.1/Ryazhenka_AIO.zip) · [История выпусков](https://github.com/Dimasick-git/AIO-Switch-Updater/releases)
+[Скачать Ryazhenka_AIO.zip](https://github.com/Dimasick-git/AIO-Switch-Updater/releases/download/v1.25.2/Ryazhenka_AIO.zip) · [История выпусков](https://github.com/Dimasick-git/AIO-Switch-Updater/releases)
 
 Распакуйте ZIP в корень microSD с заменой файлов. Приложение остаётся по пути `switch/aio-switch-updater/aio-switch-updater.nro`. Если обновляете только приложение, устанавливать всю Ряженку не нужно.
 
 - Обновление Ряженки вынесено в начало меню.
 - Интерфейс переведён на deko3d. Обновлены фон, скругление выделения, звук и вибрация. Оформление берётся из RyazhaHand.
 - После успешного обновления сборки старые компоненты NXThemes переносятся в резервную папку.
-- При первом запуске после смены загрузчика Ryazha-clk может перезагрузить консоль для применения перенесённых настроек. При повторяющихся перезапусках сохраните файлы `config/ryazha-clk/watchdog.log` и `config/ryazha-clk/log.txt`, если они есть.
+- При повторной установке той же сборки AIO сохраняет загрузчик и настройки, если совпадают код и обе таблицы Ryazha-clk. При первом запуске после смены загрузчика Ryazha-clk может перезагрузить консоль для применения перенесённых настроек. При повторяющихся перезапусках сохраните файлы `config/ryazha-clk/watchdog.log` и `config/ryazha-clk/log.txt`, если они есть.
 
 ## English (short)
 
