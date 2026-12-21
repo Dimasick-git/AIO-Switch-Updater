@@ -1,0 +1,1 @@
+Switch backend from Adubbz/nanovg-deko3d, a8c9778aff08420b5b4af7b54bef5d4f3b5ac568, via the local Horizon-OC Benchmark-Toolbox tree. Uses the existing Borealis NanoVG core. Only the deko3d renderer, required framework files and shaders are included. See LICENSE and source/framework/LICENSE.

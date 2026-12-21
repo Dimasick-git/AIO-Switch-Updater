@@ -22,3 +22,5 @@ resources/.gitignore
 rcm/output/
 rcm/build/
 /resources/nx-links.json
+
+/resources/shaders/*.dksh

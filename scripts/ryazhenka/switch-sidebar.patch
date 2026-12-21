@@ -1,0 +1,24 @@
+--- sidebar.cpp
++++ sidebar.cpp
+@@ -106,5 +106,9 @@
+ void SidebarItem::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned height, Style* style, FrameContext* ctx)
+ {
+-    // Label
++    // Size the text to the usable width and clip at the inside edge.
++    nvgSave(vg);
++    const float inset = style->Sidebar.Item.textOffsetX + style->Sidebar.Item.padding;
++    const float space = std::max(1.f, float(width) - inset - 15.f);
++    nvgIntersectScissor(vg, x + inset - 1, y, space + 1, height);
+     nvgFillColor(vg, a(this->active ? ctx->theme->activeTabColor : ctx->theme->textColor));
+     nvgFontSize(vg, style->Sidebar.Item.textSize);
+@@ -112,5 +116,10 @@
+     nvgFontFaceId(vg, ctx->fontStash->regular);
+     nvgBeginPath(vg);
++    const float measured = nvgTextBounds(vg, 0, 0, this->label.c_str(), nullptr, nullptr);
++    if (measured > space)
++        nvgFontSize(vg, std::max(14.f, style->Sidebar.Item.textSize * space / measured));
+     nvgText(vg, x + style->Sidebar.Item.textOffsetX + style->Sidebar.Item.padding, y + height / 2, this->label.c_str(), nullptr);
++
++    nvgRestore(vg);
+ 
+     // Active marker

@@ -1,0 +1,331 @@
+--- application.cpp
++++ application.cpp
+@@ -1 +1,3 @@
++#include "ryazhenka_audio.hpp"
++#include "ryazhenka_haptics.hpp"
+ /*
+@@ -30,3 +32,3 @@
+ #include <GLFW/glfw3.h>
+-#include <glad/glad.h>
++
+ 
+@@ -42,4 +44,6 @@
+ #include <glm/vec4.hpp>
+-#define NANOVG_GL3_IMPLEMENTATION
+-#include <nanovg/nanovg_gl.h>
++NVGcontext* updaterVideoInit();
++void updaterVideoBegin(const float*);
++void updaterVideoPresent();
++void updaterVideoExit(NVGcontext*);
+ 
+@@ -70,67 +74,4 @@
+ 
+-// TODO: Use this instead of a glViewport each frame
+-static void windowFramebufferSizeCallback(GLFWwindow* window, int width, int height)
+-{
+-    if (!width || !height)
+-        return;
+-
+-    glViewport(0, 0, width, height);
+-    Application::windowScale = (float)width / (float)WINDOW_WIDTH;
+-
+-    float contentHeight = ((float)height / (Application::windowScale * (float)WINDOW_HEIGHT)) * (float)WINDOW_HEIGHT;
+-
+-    Application::contentWidth  = WINDOW_WIDTH;
+-    Application::contentHeight = (unsigned)roundf(contentHeight);
+-
+-    Application::resizeNotificationManager();
+-
+-    Logger::info("Window size changed to {}x{}", width, height);
+-    Logger::info("New scale factor is {}", Application::windowScale);
+-}
+-
+-static void joystickCallback(int jid, int event)
+-{
+-    if (event == GLFW_CONNECTED)
+-    {
+-        Logger::info("Joystick {} connected", jid);
+-        if (glfwJoystickIsGamepad(jid))
+-            Logger::info("Joystick {} is gamepad: \"{}\"", jid, glfwGetGamepadName(jid));
+-    }
+-    else if (event == GLFW_DISCONNECTED)
+-        Logger::info("Joystick {} disconnected", jid);
+-}
+-
+-static void errorCallback(int errorCode, const char* description)
+-{
+-    Logger::error("[GLFW:{}] {}", errorCode, description);
+-}
+-
+-static void windowKeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
+-{
+-    if (action == GLFW_PRESS)
+-    {
+-        // Check for toggle-fullscreen combo
+-        if (key == GLFW_KEY_ENTER && mods == GLFW_MOD_ALT)
+-        {
+-            static int saved_x, saved_y, saved_width, saved_height;
+-
+-            if (!glfwGetWindowMonitor(window))
+-            {
+-                // Back up window position/size
+-                glfwGetWindowPos(window, &saved_x, &saved_y);
+-                glfwGetWindowSize(window, &saved_width, &saved_height);
+-
+-                // Switch to fullscreen mode
+-                GLFWmonitor* monitor    = glfwGetPrimaryMonitor();
+-                const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+-                glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+-            }
+-            else
+-            {
+-                // Switch back to windowed mode
+-                glfwSetWindowMonitor(window, nullptr, saved_x, saved_y, saved_width, saved_height, GLFW_DONT_CARE);
+-            }
+-        }
+-    }
+-}
++static bool quitRequested;
++static PadState inputPad;
+ 
+@@ -161,67 +102,13 @@
+ 
+-    // Init glfw
+-    glfwSetErrorCallback(errorCallback);
+-    glfwInitHint(GLFW_JOYSTICK_HAT_BUTTONS, GLFW_FALSE);
+-    if (!glfwInit())
+-    {
+-        Logger::error("Failed to initialize glfw");
++    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
++    padInitializeDefault(&inputPad);
++    Application::vg = updaterVideoInit();
++    if (!Application::vg) {
++        updaterVideoExit(nullptr);
+         return false;
+     }
+-
+-    // Create window
+-#ifdef __APPLE__
+-    // Explicitly ask for a 3.2 context on OS X
+-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+-    // Force scaling off to keep desired framebuffer size
+-    glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
+-#else
+-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+-#endif
+-
+-    Application::window = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, title.c_str(), nullptr, nullptr);
+-    if (!window)
+-    {
+-        Logger::error("glfw: failed to create window");
+-        glfwTerminate();
+-        return false;
+-    }
+-
+-    // Configure window
+-    glfwSetInputMode(window, GLFW_STICKY_KEYS, GLFW_TRUE);
+-    glfwMakeContextCurrent(window);
+-    glfwSetFramebufferSizeCallback(window, windowFramebufferSizeCallback);
+-    glfwSetKeyCallback(window, windowKeyCallback);
+-    glfwSetJoystickCallback(joystickCallback);
+-
+-    // Load OpenGL routines using glad
+-    gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
+-    glfwSwapInterval(1);
+-
+-    Logger::info("GL Vendor: {}", glGetString(GL_VENDOR));
+-    Logger::info("GL Renderer: {}", glGetString(GL_RENDERER));
+-    Logger::info("GL Version: {}", glGetString(GL_VERSION));
+-
+-    if (glfwJoystickIsGamepad(GLFW_JOYSTICK_1))
+-    {
+-        GLFWgamepadstate state;
+-        Logger::info("Gamepad detected: {}", glfwGetGamepadName(GLFW_JOYSTICK_1));
+-        glfwGetGamepadState(GLFW_JOYSTICK_1, &state);
+-    }
+-
+-    // Initialize the scene
+-    Application::vg = nvgCreateGL3(NVG_STENCIL_STROKES | NVG_ANTIALIAS);
+-    if (!vg)
+-    {
+-        Logger::error("Unable to init nanovg");
+-        glfwTerminate();
+-        return false;
+-    }
+-
+-    windowFramebufferSizeCallback(window, WINDOW_WIDTH, WINDOW_HEIGHT);
+-    glfwSetTime(0.0);
++    Application::windowScale = 1.0f;
++    Application::contentWidth = WINDOW_WIDTH;
++    Application::contentHeight = WINDOW_HEIGHT;
++    Application::resizeNotificationManager();
+ 
+@@ -417,8 +304,4 @@
+ 
+-    // Init window size
+-    GLint viewport[4];
+-    glGetIntegerv(GL_VIEWPORT, viewport);
+-
+-    Application::windowWidth  = viewport[2];
+-    Application::windowHeight = viewport[3];
++    Application::windowWidth = WINDOW_WIDTH;
++    Application::windowHeight = WINDOW_HEIGHT;
+ 
+@@ -440,23 +323,3 @@
+ 
+-    // glfw events
+-    bool is_active;
+-    do
+-    {
+-        is_active = !glfwGetWindowAttrib(Application::window, GLFW_ICONIFIED);
+-        if (is_active)
+-            glfwPollEvents();
+-        else
+-            glfwWaitEvents();
+-
+-        if (glfwWindowShouldClose(Application::window))
+-        {
+-            Application::exit();
+-            return false;
+-        }
+-    } while (!is_active);
+-
+-    // libnx applet main loop
+-#ifdef __SWITCH__
+-    if (!appletMainLoop())
+-    {
++    if (quitRequested || !appletMainLoop()) {
+         Application::exit();
+@@ -464,52 +327,13 @@
+     }
+-#endif
+-
+-    // Gamepad
+-    if (!glfwGetGamepadState(GLFW_JOYSTICK_1, &Application::gamepad))
+-    {
+-        // Keyboard -> DPAD Mapping
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT]    = glfwGetKey(window, GLFW_KEY_LEFT);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT]   = glfwGetKey(window, GLFW_KEY_RIGHT);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP]      = glfwGetKey(window, GLFW_KEY_UP);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN]    = glfwGetKey(window, GLFW_KEY_DOWN);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_START]        = glfwGetKey(window, GLFW_KEY_ESCAPE);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_BACK]         = glfwGetKey(window, GLFW_KEY_F1);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_A]            = glfwGetKey(window, GLFW_KEY_ENTER);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_B]            = glfwGetKey(window, GLFW_KEY_BACKSPACE);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_LEFT_BUMPER]  = glfwGetKey(window, GLFW_KEY_L);
+-        Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER] = glfwGetKey(window, GLFW_KEY_R);
+-    }
+-
+-    // Trigger gamepad events
+-        // Translate axis events to dpad events
+-    int count;
+-    const float* axes = glfwGetJoystickAxes(GLFW_JOYSTICK_1, &count);
+-
+-    //Make sure we got all our expected sticks before reading from them
+-    if (count >= 4)
+-    {
+-        // Left Stick X
+-        if (axes[0] < -.5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT] = GLFW_PRESS;
+-        else if (axes[0] > .5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT] = GLFW_PRESS;
+-
+-        // Left Stick Y
+-        if (axes[1] < -.5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] = GLFW_PRESS;
+-        else if (axes[1] > .5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = GLFW_PRESS;
+-
+-        // Right Stick X
+-        if (axes[2] < -.5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT] = GLFW_PRESS;
+-        else if (axes[2] > .5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT] = GLFW_PRESS;
+-
+-        // Right Stick Y
+-        if (axes[3] < -.5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] = GLFW_PRESS;
+-        else if (axes[3] > .5)
+-            Application::gamepad.buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = GLFW_PRESS;
+-    }
++    padUpdate(&inputPad);
++    const u64 keys = padGetButtons(&inputPad);
++    constexpr u64 mapping[] = {
++        HidNpadButton_A, HidNpadButton_B, HidNpadButton_X, HidNpadButton_Y,
++        HidNpadButton_L, HidNpadButton_R, HidNpadButton_Minus, HidNpadButton_Plus,
++        0, HidNpadButton_StickL, HidNpadButton_StickR, HidNpadButton_AnyUp,
++        HidNpadButton_AnyRight, HidNpadButton_AnyDown, HidNpadButton_AnyLeft
++    };
++    static_assert(sizeof(mapping)/sizeof(mapping[0]) == GLFW_GAMEPAD_BUTTON_LAST+1);
++    for (unsigned i=0; i<=GLFW_GAMEPAD_BUTTON_LAST; ++i)
++        Application::gamepad.buttons[i] = (keys & mapping[i]) != 0;
+ 
+@@ -543,16 +367,2 @@
+ 
+-    // Handle window size changes
+-    GLint viewport[4];
+-    glGetIntegerv(GL_VIEWPORT, viewport);
+-
+-    unsigned newWidth  = viewport[2];
+-    unsigned newHeight = viewport[3];
+-
+-    if (Application::windowWidth != newWidth || Application::windowHeight != newHeight)
+-    {
+-        Application::windowWidth  = newWidth;
+-        Application::windowHeight = newHeight;
+-        Application::onWindowSizeChanged();
+-    }
+-
+     // Animations
+@@ -565,3 +375,3 @@
+     Application::frame();
+-    glfwSwapBuffers(window);
++    updaterVideoPresent();
+ 
+@@ -587,3 +397,3 @@
+ {
+-    glfwSetWindowShouldClose(window, GLFW_TRUE);
++    quitRequested = true;
+ }
+@@ -636,2 +446,7 @@
+ 
++    if (!repeating && (button == GLFW_GAMEPAD_BUTTON_A || button == GLFW_GAMEPAD_BUTTON_B)) {
++        if (button == GLFW_GAMEPAD_BUTTON_B) ryazhenka::audio::back();
++        else ryazhenka::audio::click();
++        ryazhenka::haptics::click();
++    }
+     // Play click animation
+@@ -713,10 +528,3 @@
+ 
+-    // GL Clear
+-    glClearColor(
+-        frameContext.theme->backgroundColor[0],
+-        frameContext.theme->backgroundColor[1],
+-        frameContext.theme->backgroundColor[2],
+-        1.0f);
+-
+-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
++    updaterVideoBegin(frameContext.theme->backgroundColor);
+ 
+@@ -769,6 +577,4 @@
+ 
+-    if (Application::vg)
+-        nvgDeleteGL3(Application::vg);
+-
+-    glfwTerminate();
++    updaterVideoExit(Application::vg);
++    Application::vg = nullptr;
+ 
+@@ -1181,7 +987,2 @@
+ {
+-    glDisable(GL_CULL_FACE);
+-    glDisable(GL_BLEND);
+-    glDisable(GL_DEPTH_TEST);
+-    glDisable(GL_SCISSOR_TEST);
+-    glDisable(GL_STENCIL_TEST);
+ }

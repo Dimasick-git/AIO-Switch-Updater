@@ -1,0 +1,42 @@
+--- list.cpp
++++ list.cpp
+@@ -216,7 +216,9 @@
+ 
+     unsigned leftPadding = hasThumbnail ? this->thumbnailView->getWidth() + style->List.Item.thumbnailPadding * 2 : style->List.Item.padding;
+-    unsigned rightPadding = (hasSubLabel || !hasValue) ? style->List.Item.padding : this->valueView->getTextWidth() + style->List.Item.padding * 2;
+-
+-    this->labelView->setBoundaries(x + leftPadding, y + (baseHeight / (hasSubLabel ? 3 : 2)), width - leftPadding - rightPadding, 0);
++    const unsigned maxValue = width * 2 / 5;
++    const unsigned valueWidth = hasValue ? std::min<unsigned>(maxValue, this->valueView->getTextWidth()) : 0;
++    unsigned rightPadding = (hasSubLabel || !hasValue) ? style->List.Item.padding : valueWidth + style->List.Item.padding * 2;
++
++    this->labelView->setBoundaries(x + leftPadding, y + (baseHeight / (hasSubLabel ? 3 : 2)), width > leftPadding + rightPadding ? width - leftPadding - rightPadding : 1, 0);
+     this->labelView->invalidate();
+ 
+@@ -226,12 +228,12 @@
+         unsigned valueY = y + (hasSubLabel ? baseHeight - baseHeight / 3 : baseHeight / 2);
+ 
+-        this->valueView->setBoundaries(valueX, valueY, 0, 0);
++        this->valueView->setBoundaries(valueX - maxValue, valueY, maxValue, 0);
+         if (hasSubLabel) this->valueView->setVerticalAlign(NVG_ALIGN_TOP);
+         this->valueView->setHorizontalAlign(NVG_ALIGN_RIGHT);
+         this->valueView->invalidate();
+ 
+-        this->oldValueView->setBoundaries(valueX, valueY, 0, 0);
++        this->oldValueView->setBoundaries(valueX - maxValue, valueY, maxValue, 0);
+         if (hasSubLabel) this->oldValueView->setVerticalAlign(NVG_ALIGN_TOP);
+-        this->valueView->setHorizontalAlign(NVG_ALIGN_RIGHT);
++        this->oldValueView->setHorizontalAlign(NVG_ALIGN_RIGHT);
+         this->oldValueView->invalidate();
+     }
+@@ -240,7 +242,7 @@
+     if (hasSubLabel)
+     {
+-        rightPadding = hasValue ? this->valueView->getTextWidth() + style->List.Item.padding * 2 : style->List.Item.padding;
+-
+-        this->subLabelView->setBoundaries(x + leftPadding, y + baseHeight - baseHeight / 3, width - leftPadding - rightPadding, 0);
++        rightPadding = hasValue ? valueWidth + style->List.Item.padding * 2 : style->List.Item.padding;
++
++        this->subLabelView->setBoundaries(x + leftPadding, y + baseHeight - baseHeight / 3, width > leftPadding + rightPadding ? width - leftPadding - rightPadding : 1, 0);
+         this->subLabelView->setVerticalAlign(NVG_ALIGN_TOP);
+         this->subLabelView->invalidate();

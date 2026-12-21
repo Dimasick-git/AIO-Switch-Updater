@@ -1,5 +1,5 @@
 diff --git a/source/main.cpp b/source/main.cpp
-index 842c971..2df462c 100644
+index 842c971..4ba9362 100644
 --- a/source/main.cpp
 +++ b/source/main.cpp
 @@ -1,6 +1,7 @@
@@ -31,12 +31,13 @@ index 842c971..2df462c 100644
  #include "warning_page.hpp"
  
  namespace i18n = brls::i18n;
-@@ -19,17 +34,26 @@ CFW CurrentCfw::running_cfw;
+@@ -19,17 +34,27 @@ CFW CurrentCfw::running_cfw;
  
  int main(int argc, char* argv[])
  {
 -    // Init the app
 -    if (!brls::Application::init(APP_TITLE)) {
++    if (R_FAILED(romfsInit())) return EXIT_FAILURE;
 +    // Init the app with the Ryazhenka style + theme wrapper (custom palettes
 +    // + narrower sidebar). Application takes ownership of both.
 +    if (!brls::Application::init(APP_TITLE, new ryazhenka::RyazhenkaStyle(), ryazhenka::theme::makeWrapper())) {
@@ -61,7 +62,7 @@ index 842c971..2df462c 100644
  
          //appletInitializeGamePlayRecording();
  
-@@ -43,6 +67,9 @@ int main(int argc, char* argv[])
+@@ -43,10 +68,12 @@ int main(int argc, char* argv[])
      nsInitialize();
      socketInitializeDefault();
      nxlinkStdio();
@@ -71,7 +72,11 @@ index 842c971..2df462c 100644
      pmdmntInitialize();
      pminfoInitialize();
      splInitialize();
-@@ -54,9 +81,63 @@ int main(int argc, char* argv[])
+-    romfsInit();
+ 
+     CurrentCfw::running_cfw = CurrentCfw::getCFW();
+ 
+@@ -54,9 +81,55 @@ int main(int argc, char* argv[])
  
      brls::Logger::setLogLevel(brls::LogLevel::DEBUG);
      brls::Logger::debug("Start");
@@ -124,19 +129,11 @@ index 842c971..2df462c 100644
 +        // the "бесконечная загрузка" the user reported.
 +        brls::Application::pushView(new ryazhenka::Splash([] {
 +            brls::Application::pushView(new MainFrame());
-+            // NOTE: do NOT kick banner::refreshAsync() (or any detached
-+            // curl/thread) from here. Even though the splash hands off ~2 s in,
-+            // this is still the launch path and a detached curl thread here
-+            // reintroduced the "Программа закрыта при запуске" crash (the exact
-+            // class of bug ca62519 fixed by ripping every startup-time
-+            // network/thread/service call out). The banner is instead fetched
-+            // synchronously, on the main thread, from the MainFrame ctor's
-+            // existing first-launch network section — safe and crash-free.
 +        }));
      }
      else {
          brls::Application::pushView(new WarningPage("menus/main/launch_warning"_i18n));
-@@ -65,10 +146,19 @@ int main(int argc, char* argv[])
+@@ -65,10 +138,19 @@ int main(int argc, char* argv[])
      while (brls::Application::mainLoop())
          ;
  

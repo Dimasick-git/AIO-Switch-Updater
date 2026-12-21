@@ -22,6 +22,8 @@ namespace ryazhenka::audio {
 /// after socket / pl / setsys init. Failures are logged and disable the module
 /// for the rest of the session.
 void init();
+void configure(bool enabled, bool navigation, bool enter, bool back, bool wall);
+void back();
 
 /// Stops playback and tears the audout output down.
 void exit();

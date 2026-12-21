@@ -42,6 +42,7 @@ MainFrame::MainFrame() : ryazhenka::RyazhenkaTabFrame()
     const auto nxlinks = ryazhenka::catalog::loadNxLinks();
 
     bool erista = util::isErista();
+    this->addTab("menus/ryazhenka/pack_tab"_i18n, makeRyazhenkaPackTab());
 
     if (!util::getBoolValue(hideStatus, "atmosphere"))
         this->addTab("menus/main/update_ams"_i18n, new AmsTab_Regular(nxlinks, erista));

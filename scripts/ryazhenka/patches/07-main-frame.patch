@@ -1,18 +1,18 @@
 diff --git a/source/main_frame.cpp b/source/main_frame.cpp
-index 2bfe9e3..7c60571 100644
+index 2bfe9e3..b075c04 100644
 --- a/source/main_frame.cpp
 +++ b/source/main_frame.cpp
 @@ -8,6 +8,9 @@
  #include "download.hpp"
  #include "fs.hpp"
  #include "list_download_tab.hpp"
-+#include "ryazhenka_banner.hpp"
++#include "ryazhenka_theme.hpp"
 +#include "ryazhenka_catalog.hpp"
 +#include "ryazhenka_settings_screen.hpp"
  #include "tools_tab.hpp"
  #include "utils.hpp"
  
-@@ -20,20 +23,53 @@ namespace {
+@@ -20,25 +23,26 @@ namespace {
      constexpr const char AppVersion[] = APP_VERSION;
  }  // namespace
  
@@ -37,41 +37,17 @@ index 2bfe9e3..7c60571 100644
      json hideStatus = fs::parseJsonFile(HIDE_TABS_JSON);
 -    nlohmann::ordered_json nxlinks;
 -    download::getRequest(NXLINKS_URL, nxlinks);
-+    // Try the on-SD nx-links cache first — pure file read, instant. Only
-+    // fall back to the blocking HTTPS GET when we have nothing cached
-+    // (typically first-ever launch).
-+    nlohmann::ordered_json nxlinks = ryazhenka::catalog::cachedNxLinks();
-+    // Re-fetch when the cache is empty OR stale/old-version. Without the second
-+    // condition the SD cache (which has no natural expiry) masked new catalogue
-+    // links forever — updating the app or editing nx-links.json server-side did
-+    // nothing on a console that already had a cache. On a failed fetch we keep
-+    // whatever stale copy we loaded so the tabs aren't empty offline.
-+    if (nxlinks.empty() || !ryazhenka::catalog::cacheIsCurrent()) {
-+        nlohmann::ordered_json fresh;
-+        download::getRequest(NXLINKS_URL, fresh);
-+        if (!fresh.empty()) {
-+            nxlinks = fresh;
-+            ryazhenka::catalog::writeNxLinksCache(fresh);
-+        }
-+    }
-+
-+    // Per-release banner: fetch SYNCHRONOUSLY on this (main) thread, exactly
-+    // like the nx-links GET above, and only when nothing is cached yet. This is
-+    // the crash-safe way to auto-populate the banner — a detached fetch thread
-+    // on the launch path is what crashed the app ("Программа закрыта при
-+    // запуске"), so it is deliberately avoided. Per-release refreshes are done
-+    // from Settings → "Обновить баннер". Runs before AboutTab is built so the
-+    // freshly cached image shows on this very launch.
-+    try {
-+        if (ryazhenka::banner::cachedPath().empty())
-+            ryazhenka::banner::fetchNow();
-+    } catch (...) {
-+        // best effort — never let a banner hiccup take MainFrame down
-+    }
++    const auto nxlinks = ryazhenka::catalog::loadNxLinks();
  
      bool erista = util::isErista();
+-
+-    if (!util::getBoolValue(hideStatus, "about"))
+-        this->addTab("menus/main/about"_i18n, new AboutTab());
++    this->addTab("menus/ryazhenka/pack_tab"_i18n, makeRyazhenkaPackTab());
  
-@@ -56,7 +92,17 @@ MainFrame::MainFrame() : TabFrame()
+     if (!util::getBoolValue(hideStatus, "atmosphere"))
+         this->addTab("menus/main/update_ams"_i18n, new AmsTab_Regular(nxlinks, erista));
+@@ -56,7 +60,46 @@ MainFrame::MainFrame() : TabFrame()
          this->addTab("menus/main/custom_downloads"_i18n, new AmsTab_Custom(nxlinks, erista));
  
      if (!util::getBoolValue(hideStatus, "tools"))
@@ -84,9 +60,39 @@ index 2bfe9e3..7c60571 100644
 +    // "Reset hidden tabs" card to undo the hide-tabs.json state.
 +    this->addTab("menus/ryazhenka/settings_tab"_i18n, new ryazhenka::SettingsScreen());
 +
++    if (!util::getBoolValue(hideStatus, "about"))
++        this->addTab("menus/main/about"_i18n, new AboutTab());
+ 
+-    this->registerAction("", brls::Key::B, [this] { return true; });
 +    // Status / dashboard tab removed at the user's request — the metrics
 +    // sampler never worked reliably on hardware and the tab kept crashing
 +    // on focus. The StatusTab class is left in the tree (unused) for now.
- 
-     this->registerAction("", brls::Key::B, [this] { return true; });
++    // Keep AppletFrame's B action, which calls RyazhenkaTabFrame::onCancel().
++}
++
++void MainFrame::draw(NVGcontext* vg, int x, int y, unsigned width, unsigned height,
++                     brls::Style* style, brls::FrameContext* ctx)
++{
++    // Two inset surfaces share the same blurred backdrop. Draw before the
++    // content so text, list highlights and the current focus always stay sharp.
++    const auto& colors = ryazhenka::theme::currentPalette();
++    const auto top = y + style->AppletFrame.headerHeightRegular + 8;
++    const int body = int(height) - style->AppletFrame.headerHeightRegular - style->AppletFrame.footerHeight - 16;
++    const int split = style->Sidebar.width;
++    const auto panel = [&](int left, int width, const ryazhenka::theme::Rgba& fill, int opacity) {
++        if (width <= 0 || body <= 0) return;
++        nvgBeginPath(vg);
++        nvgRoundedRect(vg, left, top, width, body, 19);
++        nvgFillColor(vg, nvgRGBA(fill.r, fill.g, fill.b, ryazhenka::theme::blurStrength() ? opacity : 240));
++        nvgFill(vg);
++        nvgStrokeColor(vg, nvgRGBA(colors.highlight2.r, colors.highlight2.g, colors.highlight2.b, 52));
++        nvgStrokeWidth(vg, 1);
++        nvgStroke(vg);
++    };
++    nvgSave(vg);
++    panel(x+12, split-18, colors.surface, 173);
++    panel(x+split+6, int(width)-split-20, colors.bg, 126);
++    nvgRestore(vg);
++    ryazhenka::RyazhenkaTabFrame::draw(vg, x, y, width, height, style, ctx);
++    ryazhenka::catalog::pollRefresh();
  }

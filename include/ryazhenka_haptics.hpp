@@ -18,6 +18,8 @@ namespace ryazhenka::haptics {
 /// haptics_enabled / haptics_strength keys from config.json. Safe to call once
 /// after brls::Application::init().
 void init();
+void configure(bool enabled, bool buttons, bool touch);
+void setTouchInput(bool active);
 
 /// Stops any active rumble. Call before tearing down HID at app exit.
 void exit();

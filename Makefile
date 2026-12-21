@@ -64,6 +64,10 @@ LIBS	:= -lm -lcurl -lnx -lz -lminizip -lmbedtls -lmbedx509 -lmbedcrypto -lstdc++
 LIBDIRS	:= $(PORTLIBS) $(LIBNX)
 
 include $(TOPDIR)/$(BOREALIS_PATH)/library/borealis.mk
+DKVG := lib/nanovg-dk
+SOURCES += $(DKVG)/source $(DKVG)/source/framework
+INCLUDES += $(DKVG)/include
+LIBS := -ldeko3d $(filter-out -lglfw3 -lEGL -lglad -lglapi -ldrm_nouveau,$(LIBS))
 
 #---------------------------------------------------------------------------------
 # no real need to edit anything past this point unless you need to add additional
@@ -157,7 +161,12 @@ endif
 #---------------------------------------------------------------------------------
 all: $(BUILD)
 
-$(ROMFS):
+DKSH := $(patsubst $(DKVG)/shaders/%.glsl,$(ROMFS)/shaders/%.dksh,$(wildcard $(DKVG)/shaders/*.glsl))
+$(ROMFS)/shaders/%.dksh: $(DKVG)/shaders/%.glsl
+	@mkdir -p $(dir $@)
+	@uam -s $(if $(filter %_vsh,$*),vert,frag) -o $@ $<
+
+$(ROMFS): $(DKSH)
 	@[ -d $@ ] || mkdir -p $@
 	@cp -p $(CURDIR)/nx-links/nx-links.json $(CURDIR)/$(ROMFS)/nx-links.json
 	@cp -rf $(CURDIR)/$(ROMFS)/i18n/zh-CN/. $(CURDIR)/$(ROMFS)/i18n/zh-Hans/
@@ -167,7 +176,13 @@ $(ROMFS):
 # @$(MAKE) -C $(CURDIR)/aiosu-forwarder -f $(CURDIR)/aiosu-forwarder/Makefile
 	@cp $(CURDIR)/aiosu-forwarder/aiosu-forwarder.nro $(CURDIR)/$(ROMFS)/aiosu-forwarder.nro
 
-$(BUILD): $(ROMFS)
+BRLS_UPDATER := application.cpp label.cpp list.cpp sidebar.cpp
+$(BUILD)/%.cpp: $(BOREALIS_PATH)/library/lib/%.cpp scripts/ryazhenka/switch-%.patch
+	@mkdir -p $(BUILD)
+	@tr -d '\r' < $< > $@
+	@tr -d '\r' < scripts/ryazhenka/switch-$*.patch | git apply --no-index -p0 --directory=$(BUILD) --whitespace=nowarn - || { rm -f $@; exit 1; }
+
+$(BUILD): $(ROMFS) $(addprefix $(BUILD)/,$(BRLS_UPDATER))
 	@[ -d $@ ] || mkdir -p $@
 	@MSYS2_ARG_CONV_EXCL="-D;$(MSYS2_ARG_CONV_EXCL)" $(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -195,7 +210,7 @@ ifeq ($(strip $(APP_JSON)),)
 
 all	:	$(OUTPUT).nro
 
-$(OUTPUT).nro: $(TOPDIR)/nx-links/nx-links.json $(wildcard $(TOPDIR)/resources/i18n/*/menus.json)
+$(OUTPUT).nro: $(TOPDIR)/nx-links/nx-links.json $(wildcard $(TOPDIR)/resources/shaders/*.dksh) $(wildcard $(TOPDIR)/resources/i18n/*/menus.json)
 
 ifeq ($(strip $(NO_NACP)),)
 $(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp

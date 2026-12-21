@@ -26,7 +26,8 @@ using clock = std::chrono::steady_clock;
 // init() still honours explicit haptics_enabled / haptics_strength values from
 // config.json, so this only affects fresh configs.
 std::atomic<bool> g_enabled{true};
-std::atomic<float> g_strength{0.33f};
+std::atomic<float> g_strength{0.68f};
+bool buttonHaptics = true, touchHaptics = true, touchInput = false;
 
 // --- Frame-driven scheduler state (touched ONLY from the main/UI thread) ---
 //
@@ -88,25 +89,16 @@ void startBuzz(float amp, int duration_ms) {
 
 }  // namespace
 
+void configure(bool enabled, bool buttons, bool touch) {
+    buttonHaptics = buttons;
+    touchHaptics = touch;
+    if (enabled != isEnabled()) setEnabled(enabled);
+}
+
+void setTouchInput(bool active) { touchInput = active; }
+
 void init() {
-    try {
-        nlohmann::ordered_json cfg = fs::parseJsonFile(CONFIG_FILE);
-        if (cfg.is_object()) {
-            if (cfg.contains("haptics_enabled") && cfg["haptics_enabled"].is_boolean())
-                g_enabled.store(cfg["haptics_enabled"].get<bool>());
-            if (cfg.contains("haptics_strength") && cfg["haptics_strength"].is_number())
-                g_strength.store(std::clamp(cfg["haptics_strength"].get<float>(), 0.0f, 1.0f));
-        }
-    } catch (...) {
-        // keep defaults
-    }
-
 #ifdef __SWITCH__
-    if (util::isApplet()) {
-        log::info("haptics: running as applet — skipping vibration init");
-        return;
-    }
-
     Result rc1 = hidInitializeVibrationDevices(g_handheld, 2, HidNpadIdType_Handheld,
                                                HidNpadStyleTag_NpadHandheld);
     g_initHandheld = R_SUCCEEDED(rc1);
@@ -151,13 +143,13 @@ void tick() {
 }
 
 void pulse(float intensity, int duration_ms) {
-    if (!g_enabled.load())
+    if (!g_enabled.load() || !(touchInput ? touchHaptics : buttonHaptics))
         return;
     const float amp = std::clamp(intensity, 0.0f, 1.0f) * g_strength.load();
     startBuzz(amp, duration_ms);
 }
 
-void focus()   { pulse(0.30f, 30); }
+void focus()   { pulse(0.48f, 36); }
 void click()   { pulse(0.60f, 50); }
 void success() { pulse(0.85f, 100); }
 

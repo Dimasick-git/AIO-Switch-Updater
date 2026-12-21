@@ -75,100 +75,6 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
         this->addView(updateApp);
     }
 
-    brls::ListItem* installPack = new brls::ListItem("menus/ryazhenka/install_pack"_i18n);
-    installPack->setHeight(LISTITEM_HEIGHT);
-    // Show the latest pack release tag (e.g. "v7.2.1") on the right if we have
-    // it cached — refreshed alongside the banner so no extra startup network.
-    if (const std::string packTag = ryazhenka::banner::cachedPackTag(); !packTag.empty())
-        installPack->setValue(packTag);
-
-    brls::ListItem* releaseNotes = new brls::ListItem("menus/ryazhenka/release_notes"_i18n);
-    releaseNotes->setHeight(LISTITEM_HEIGHT);
-    if (const std::string packTag = ryazhenka::banner::cachedPackTag(); !packTag.empty())
-        releaseNotes->setValue(packTag);
-    releaseNotes->getClickEvent()->subscribe([](brls::View*) {
-        const std::string notes = ryazhenka::banner::cachedPackNotes();
-        if (notes.empty()) {
-            util::showDialogBoxInfo("menus/ryazhenka/release_notes_empty"_i18n);
-            return;
-        }
-        // Split the markdown body into lines so the PopupFrame's list scrolls
-        // naturally instead of one massive label that may not wrap.
-        brls::List* list = new brls::List();
-        std::size_t pos = 0;
-        while (pos <= notes.size()) {
-            std::size_t nl = notes.find('\n', pos);
-            const std::string raw =
-                notes.substr(pos, nl == std::string::npos ? notes.size() - pos : nl - pos);
-            // Trim trailing carriage returns (Windows line endings).
-            std::string line = raw;
-            while (!line.empty() && line.back() == '\r')
-                line.pop_back();
-            if (!line.empty()) {
-                brls::ListItem* item = new brls::ListItem(line);
-                item->setHeight(LISTITEM_HEIGHT);
-                list->addView(item);
-            }
-            if (nl == std::string::npos)
-                break;
-            pos = nl + 1;
-        }
-        brls::AppletFrame* notesView = new brls::AppletFrame(true, true);
-        notesView->setContentView(list);
-        brls::PopupFrame::open("menus/ryazhenka/release_notes"_i18n, notesView, "", "");
-    });
-    installPack->getClickEvent()->subscribe([](brls::View* view) {
-        constexpr std::uint64_t kMinFreeBytes = 500ull * 1024ull * 1024ull;
-        if (!ryazhenka::sysinfo::hasEnoughFreeSpace(kMinFreeBytes)) {
-            util::showDialogBoxInfo("menus/ryazhenka/free_space_low"_i18n);
-            return;
-        }
-        const std::string packUrl(ryazhenka::kPackUrl);
-        const std::string confirmText = std::string("menus/ryazhenka/install_pack_confirm"_i18n) + "\n\n" + packUrl;
-        brls::StagedAppletFrame* stagedFrame = new brls::StagedAppletFrame();
-        stagedFrame->setTitle("menus/ryazhenka/install_pack"_i18n);
-        stagedFrame->addStage(new ConfirmPage(stagedFrame, confirmText));
-        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/ryazhenka/backup_before_pack"_i18n, []() {
-            if (ryazhenka::backup::isAutoBackupEnabled()) {
-                const std::string backup = ryazhenka::backup::snapshotAtmosphere();
-                if (backup.empty()) {
-                    ryazhenka::log::warn("pack installer: backup skipped or failed; proceeding");
-                } else {
-                    ryazhenka::log::info("pack installer: backup at " + backup);
-                }
-            } else {
-                ryazhenka::log::info("pack installer: auto_backup_before_pack disabled, skipping");
-            }
-        }));
-        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [packUrl]() {
-            ryazhenka::log::info("pack installer: downloading " + packUrl);
-            util::downloadArchive(packUrl, contentType::custom);
-        }));
-        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, []() {
-            ryazhenka::log::info("pack installer: extracting Ryazhenkabestcfw.zip");
-            util::extractArchive(contentType::custom);
-            if (ProgressEvent::instance().getStatusCode() == 200) {
-                auto result = nx_cleanup::run("/", false);
-                if (!result.failed.empty()) {
-                    ryazhenka::log::warn("NXThemes cleanup failed: " + result.failed);
-                    ProgressEvent::instance().setStatusCode(500);
-                    return;
-                }
-                if (result.moved) ryazhenka::log::info("NXThemes backup: " + result.backup);
-                // The ZIP is resolved from GitHub latest; refresh its tag after
-                // extraction so a stale launch-time cache is never recorded as
-                // the version actually installed on the SD card.
-                ryazhenka::banner::fetchNow();
-                const std::string tag = ryazhenka::banner::cachedPackTag();
-                if (!tag.empty())
-                    ryazhenka::banner::markInstalledPackTag(tag);
-            }
-            ryazhenka::health::runAndNotifyIfDegraded();
-        }));
-        stagedFrame->addStage(new ConfirmPage(stagedFrame, "menus/common/all_done"_i18n));
-        brls::Application::pushView(stagedFrame);
-    });
-
     // NXCheatCode card moved to the Cheats tab (list_download_tab) at the
     // user's request. The Tools tab no longer ships an in-place install.
 
@@ -410,8 +316,6 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
         util::openWebBrowser(CHANGELOG_URL);
     });
 
-    this->addView(installPack);
-    this->addView(releaseNotes);
     this->addView(sysmoduleManager);
     this->addView(factoryRestore);
     this->addView(cleanupBackups);
@@ -487,4 +391,147 @@ ToolsTab::ToolsTab(const std::string& tag, const nlohmann::ordered_json& payload
     if (!util::getBoolValue(hideStatus, "language")) this->addView(language);
     this->addView(hideTabs);
     this->addView(changelog);
+}
+
+brls::List* makeRyazhenkaPackTab() {
+    auto* tab = new brls::List();
+    if (auto* banner = ryazhenka::banner::makeBannerView())
+        tab->addView(banner);
+    brls::ListItem* installPack = new brls::ListItem("menus/ryazhenka/install_pack"_i18n);
+    installPack->setHeight(LISTITEM_HEIGHT);
+    // Show the latest pack release tag (e.g. "v7.2.1") on the right if we have
+    // it cached — refreshed alongside the banner so no extra startup network.
+    if (const std::string packTag = ryazhenka::banner::cachedPackTag(); !packTag.empty())
+        installPack->setValue(packTag);
+
+    brls::ListItem* releaseNotes = new brls::ListItem("menus/ryazhenka/release_notes"_i18n);
+    releaseNotes->setHeight(LISTITEM_HEIGHT);
+    if (const std::string packTag = ryazhenka::banner::cachedPackTag(); !packTag.empty())
+        releaseNotes->setValue(packTag);
+    releaseNotes->getClickEvent()->subscribe([](brls::View*) {
+        const std::string notes = ryazhenka::banner::cachedPackNotes();
+        if (notes.empty()) {
+            util::showDialogBoxInfo("menus/ryazhenka/release_notes_empty"_i18n);
+            return;
+        }
+        // Split the markdown body into lines so the PopupFrame's list scrolls
+        // naturally instead of one massive label that may not wrap.
+        brls::List* list = new brls::List();
+        std::size_t pos = 0;
+        while (pos <= notes.size()) {
+            std::size_t nl = notes.find('\n', pos);
+            const std::string raw =
+                notes.substr(pos, nl == std::string::npos ? notes.size() - pos : nl - pos);
+            // Trim trailing carriage returns (Windows line endings).
+            std::string line = raw;
+            while (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (!line.empty()) {
+                brls::ListItem* item = new brls::ListItem(line);
+                item->setHeight(LISTITEM_HEIGHT);
+                list->addView(item);
+            }
+            if (nl == std::string::npos)
+                break;
+            pos = nl + 1;
+        }
+        brls::AppletFrame* notesView = new brls::AppletFrame(true, true);
+        notesView->setContentView(list);
+        brls::PopupFrame::open("menus/ryazhenka/release_notes"_i18n, notesView, "", "");
+    });
+    installPack->getClickEvent()->subscribe([](brls::View* view) {
+        constexpr std::uint64_t kMinFreeBytes = 500ull * 1024ull * 1024ull;
+        if (!ryazhenka::sysinfo::hasEnoughFreeSpace(kMinFreeBytes)) {
+            util::showDialogBoxInfo("menus/ryazhenka/free_space_low"_i18n);
+            return;
+        }
+        const std::string packUrl(ryazhenka::kPackUrl);
+        const std::string confirmText = std::string("menus/ryazhenka/install_pack_confirm"_i18n);
+        brls::StagedAppletFrame* stagedFrame = new brls::StagedAppletFrame();
+        stagedFrame->setTitle("menus/ryazhenka/install_pack"_i18n);
+        stagedFrame->addStage(new ConfirmPage(stagedFrame, confirmText));
+        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/ryazhenka/backup_before_pack"_i18n, []() {
+            if (ryazhenka::backup::isAutoBackupEnabled()) {
+                const std::string backup = ryazhenka::backup::snapshotAtmosphere();
+                if (backup.empty()) {
+                    ryazhenka::log::warn("pack installer: backup skipped or failed; proceeding");
+                } else {
+                    ryazhenka::log::info("pack installer: backup at " + backup);
+                }
+            } else {
+                ryazhenka::log::info("pack installer: auto_backup_before_pack disabled, skipping");
+            }
+        }));
+        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/downloading"_i18n, [packUrl]() {
+            ryazhenka::log::info("pack installer: downloading " + packUrl);
+            util::downloadArchive(packUrl, contentType::custom);
+        }));
+        stagedFrame->addStage(new WorkerPage(stagedFrame, "menus/common/extracting"_i18n, []() {
+            ryazhenka::log::info("pack installer: extracting Ryazhenkabestcfw.zip");
+            util::extractArchive(contentType::custom);
+            if (ProgressEvent::instance().getStatusCode() == 200) {
+                auto result = nx_cleanup::run("/", false);
+                if (!result.failed.empty()) {
+                    ryazhenka::log::warn("NXThemes cleanup failed: " + result.failed);
+                    ProgressEvent::instance().setStatusCode(500);
+                    return;
+                }
+                if (result.moved) ryazhenka::log::info("NXThemes backup: " + result.backup);
+                // The ZIP is resolved from GitHub latest; refresh its tag after
+                // extraction so a stale launch-time cache is never recorded as
+                // the version actually installed on the SD card.
+                ryazhenka::banner::fetchNow();
+                const std::string tag = ryazhenka::banner::cachedPackTag();
+                if (!tag.empty())
+                    ryazhenka::banner::markInstalledPackTag(tag);
+            }
+            ryazhenka::health::runAndNotifyIfDegraded();
+        }));
+        stagedFrame->addStage(new ConfirmPage(stagedFrame, "menus/common/all_done"_i18n));
+        brls::Application::pushView(stagedFrame);
+    });
+
+    tab->addView(installPack);
+    brls::ListItem* checkUpdates = new brls::ListItem("menus/ryazhenka/settings/check_updates"_i18n);
+    checkUpdates->setHeight(LISTITEM_HEIGHT);
+    checkUpdates->getClickEvent()->subscribe([](brls::View*) {
+        brls::StagedAppletFrame* sf = new brls::StagedAppletFrame();
+        sf->setTitle("menus/ryazhenka/settings/check_updates"_i18n);
+        sf->addStage(new WorkerPage(sf, "menus/common/downloading"_i18n, []() {
+            // Проверка версии не должна зависеть от баннерной картинки: баннер
+            // может отсутствовать или быть временно недоступен, хотя release
+            // и ZIP пака доступны. Берём tag_name напрямую из GitHub API.
+            nlohmann::ordered_json release;
+            const long http = download::getRequest(
+                ryazhenka::kSigpatchesReleasesUrl,
+                release,
+                {"Accept: application/vnd.github+json"});
+            const bool valid = http == 200 && release.is_object() &&
+                               release.contains("tag_name") && release["tag_name"].is_string() &&
+                               !release["tag_name"].get<std::string>().empty();
+            if (!valid) {
+                ryazhenka::log::warn("settings: pack update API failed http=" + std::to_string(http));
+                ProgressEvent::instance().setStatusCode(http >= 400 ? http : 408);
+                return;
+            }
+
+            const std::string remote = release["tag_name"].get<std::string>();
+            const std::string installed = ryazhenka::banner::installedPackTag();
+            ProgressEvent::instance().setStatusCode(200);
+            if (installed.empty()) {
+                ProgressEvent::instance().notice = "menus/ryazhenka/settings/check_updates_unknown"_i18n;
+            } else if (remote == installed) {
+                ProgressEvent::instance().notice = fmt::format("menus/ryazhenka/settings/check_updates_latest"_i18n, remote);
+            } else {
+                ProgressEvent::instance().notice = fmt::format("menus/ryazhenka/settings/check_updates_available"_i18n, remote, installed);
+            }
+        }));
+        sf->addStage(new ConfirmPage(sf, "menus/ryazhenka/settings/check_updates_done"_i18n));
+        brls::Application::pushView(sf);
+    });
+    tab->addView(checkUpdates);
+
+
+    tab->addView(releaseNotes);
+    return tab;
 }

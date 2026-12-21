@@ -1,3 +1,5 @@
+#include "ryazhenka_audio.hpp"
+#include "ryazhenka_haptics.hpp"
 #include "ryazhenka_theme.hpp"
 
 #include <algorithm>
@@ -148,10 +150,12 @@ void tick() {
     using namespace std::chrono;
     static steady_clock::time_point due{};
     auto now = steady_clock::now();
-    if (now < due || (!follow && blur >= 0)) return;
-    due = now + seconds(3);
+    if (now < due) return;
+    due = now + milliseconds(500);
     try {
         auto next = hand::load("sdmc:/config/ryazhahand/");
+        audio::configure(next.sound,next.navigation,next.enter,next.back,next.wall);
+        haptics::configure(next.vibration,next.buttons,next.touch);
         if (next.valid) imported = std::move(next);
         else imported.strength = next.strength;
         refresh();
@@ -191,6 +195,8 @@ void loadAndApplyFromConfig() {
                 blur = std::clamp(cfg["ryazhenka_blur"].get<int>(), -1, 8);
         }
     } catch (...) {}
+    follow = true;
+    blur = -1;
     tick();
     refresh();
 }

@@ -1,3 +1,5 @@
+#include <minizip/unzip.h>
+#include <array>
 #include "ryazhenka_audio.hpp"
 
 #include <algorithm>
@@ -33,6 +35,8 @@ bool g_initialized = false;
 // an explicit ryazhenka_audio_enabled:false in config.json if the user turned
 // it off, so this only affects fresh configs.
 bool g_enabled = true;
+bool navigationEnabled = true, enterEnabled = true, backEnabled = true, wallEnabled = true;
+bool ready = false;
 
 #ifdef __SWITCH__
 
@@ -42,7 +46,36 @@ struct Effect {
     int next = 0;
 };
 
-Effect g_focus, g_click, g_success, g_error;
+Effect g_focus, g_click, g_success, g_error, g_back;
+
+// RyazhaHand ships mono PCM. Parse RIFF chunks (including LIST/JUNK)
+// rather than assuming a fixed 44-byte header. Fall back to the built-in tone.
+bool loadSound(unzFile zip, const char* name, Effect& effect) {
+    if (!zip || unzLocateFile(zip,name,2)!=UNZ_OK || unzOpenCurrentFile(zip)!=UNZ_OK) return false;
+    std::array<unsigned char, 16384> bytes;
+    int n=unzReadCurrentFile(zip,bytes.data(),bytes.size());
+    if (unzCloseCurrentFile(zip)!=UNZ_OK || n<44 ||
+        std::memcmp(bytes.data(),"RIFF",4) || std::memcmp(bytes.data()+8,"WAVE",4)) return false;
+    auto u16at=[&](size_t i){return bytes[i] | (bytes[i+1]<<8);};
+    auto u32at=[&](size_t i){return unsigned(u16at(i)) | (unsigned(u16at(i+2))<<16);};
+    bool pcm=false;
+    for (size_t i=12; i+8<=size_t(n); ) {
+        const auto len=u32at(i+4);
+        if (len>size_t(n)-i-8) break;
+        if (!std::memcmp(bytes.data()+i,"fmt ",4) && len>=16)
+            pcm=u16at(i+8)==1 && u16at(i+10)==1 && u32at(i+12)==48000 && u16at(i+22)==16;
+        if (pcm && !std::memcmp(bytes.data()+i,"data",4) && len>=2 && !(len%2) && len<=kBufferBytes/2) {
+            for (int b=0;b<2;++b) {
+                auto* dst=static_cast<int16_t*>(effect.mem[b]);
+                for (size_t j=0;j<len/2;++j) dst[2*j]=dst[2*j+1]=int16_t(u16at(i+8+j*2));
+                effect.hdr[b].data_size=len*2;
+            }
+            return true;
+        }
+        i+=8+len+(len&1);
+    }
+    return false;
+}
 
 // Single sine tone with an attack-decay envelope. Volume in [0, 1].
 void fillSine(std::int16_t* dst, std::size_t samples, float freqHz, float volume) {
@@ -149,11 +182,6 @@ void playEffect(Effect& e) {
 static void doInit() {
     if (g_initialized)
         return;
-    if (util::isApplet()) {
-        log::info("audio: running as applet — skipping audoutInitialize");
-        return;
-    }
-
 #ifdef __SWITCH__
     Result rc = audoutInitialize();
     if (R_FAILED(rc)) {
@@ -172,12 +200,14 @@ static void doInit() {
     ok = ok && allocBuffersForEffect(g_click);
     ok = ok && allocBuffersForEffect(g_success);
     ok = ok && allocBuffersForEffect(g_error);
+    ok = ok && allocBuffersForEffect(g_back);
     if (!ok) {
         log::warn("audio: aligned_alloc failed");
         freeBuffersForEffect(g_focus);
         freeBuffersForEffect(g_click);
         freeBuffersForEffect(g_success);
         freeBuffersForEffect(g_error);
+    freeBuffersForEffect(g_back);
         audoutStopAudioOut();
         audoutExit();
         return;
@@ -192,6 +222,15 @@ static void doInit() {
     fillChord(static_cast<std::int16_t*>(g_error.mem[0]),   kSamplesPerBuffer, 220.0f, 311.0f, 0.20f);
     std::memcpy(g_error.mem[1],   g_error.mem[0],   kBufferBytes);
 
+    for(int i=0; i<2; ++i) std::memcpy(g_back.mem[i], g_click.mem[i], kBufferBytes);
+    if (auto zip=unzOpen("sdmc:/config/ryazhahand/sounds/default.zip")) {
+        loadSound(zip,"move.wav",g_focus);
+        loadSound(zip,"enter.wav",g_click);
+        loadSound(zip,"exit.wav",g_back);
+        loadSound(zip,"on.wav",g_success);
+        loadSound(zip,"wall.wav",g_error);
+        unzClose(zip);
+    }
     g_initialized = true;
     log::info("audio: libnx audout ready");
 #else
@@ -199,21 +238,22 @@ static void doInit() {
 #endif
 }
 
+void configure(bool enabled, bool navigation, bool enter, bool back, bool wall) {
+    navigationEnabled=navigation;
+    enterEnabled=enter;
+    backEnabled=back;
+    wallEnabled=wall;
+    if (g_enabled!=enabled) setEnabled(enabled);
+}
 void init() {
-    try {
-        nlohmann::ordered_json cfg = fs::parseJsonFile(CONFIG_FILE);
-        if (cfg.is_object() && cfg.contains("ryazhenka_audio_enabled") &&
-            cfg["ryazhenka_audio_enabled"].is_boolean())
-            g_enabled = cfg["ryazhenka_audio_enabled"].get<bool>();
-    } catch (...) {
-        // keep default (off)
-    }
+    ready = true;
+    if (g_enabled) doInit();
+}
 
-    if (!g_enabled) {
-        log::info("audio: disabled in config — skipping audoutInitialize");
-        return;
-    }
-    doInit();
+void back() {
+#ifdef __SWITCH__
+    if (backEnabled) playEffect(g_back);
+#endif
 }
 
 void exit() {
@@ -226,28 +266,29 @@ void exit() {
     freeBuffersForEffect(g_click);
     freeBuffersForEffect(g_success);
     freeBuffersForEffect(g_error);
+    freeBuffersForEffect(g_back);
     g_initialized = false;
 #endif
 }
 
 void focus()   {
 #ifdef __SWITCH__
-    playEffect(g_focus);
+    if (navigationEnabled) playEffect(g_focus);
 #endif
 }
 void click()   {
 #ifdef __SWITCH__
-    playEffect(g_click);
+    if (enterEnabled) playEffect(g_click);
 #endif
 }
 void success() {
 #ifdef __SWITCH__
-    playEffect(g_success);
+    if (enterEnabled) playEffect(g_success);
 #endif
 }
 void error()   {
 #ifdef __SWITCH__
-    playEffect(g_error);
+    if (wallEnabled) playEffect(g_error);
 #endif
 }
 
@@ -255,7 +296,7 @@ void setEnabled(bool enabled) {
     g_enabled = enabled;
     // Lazy init when the user turns sound on mid-session — without this they
     // had to relaunch the app for the audout setup to actually run.
-    if (enabled)
+    if (enabled && ready)
         doInit();
 }
 bool isEnabled() { return g_enabled; }

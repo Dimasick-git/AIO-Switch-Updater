@@ -58,6 +58,8 @@ inline Rgba readable(Rgba c, Rgba bg, float ratio) {
 
 struct Settings {
     int strength = 5;
+    bool sound = true, navigation = true, enter = true, back = true, wall = true;
+    bool vibration = true, buttons = true, touch = true;
     std::string name;
     Palette palette{};
     bool valid = false;
@@ -65,6 +67,18 @@ struct Settings {
 inline Settings load(const std::string& dir) {
     Settings out;
     auto config=read(dir+"config.ini","ryazhahand");
+    auto enabled=[&](const char* key) {
+        auto s=config[key];
+        return s!="false" && s!="0" && s!="off";
+    };
+    out.sound=enabled("sound_effects");
+    out.navigation=enabled("sound_navigation");
+    out.enter=enabled("sound_enter");
+    out.back=enabled("sound_exit");
+    out.wall=enabled("sound_wall");
+    out.vibration=enabled("haptic_feedback");
+    out.buttons=enabled("button_haptics");
+    out.touch=enabled("touch_haptics");
     out.strength=std::clamp(number(config["glass_strength"],5),0,8);
     if (config["glass_blur"]=="false" || config["glass_blur"]=="0" ||
         std::ifstream(dir+"glass_off.flag")) out.strength=0;

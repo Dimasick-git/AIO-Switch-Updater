@@ -13,10 +13,10 @@ index 4bec166..92802cb 100644
 -    }
  };
 diff --git a/source/about_tab.cpp b/source/about_tab.cpp
-index d6c4a74..5f513e5 100644
+index d6c4a74..2afb17d 100644
 --- a/source/about_tab.cpp
 +++ b/source/about_tab.cpp
-@@ -1,10 +1,28 @@
+@@ -1,31 +1,63 @@
  #include "about_tab.hpp"
  
 +#include <string>
@@ -32,6 +32,10 @@ index d6c4a74..5f513e5 100644
  
  AboutTab::AboutTab()
  {
+-    // Subtitle
+-    brls::Label* subTitle = new brls::Label(
+-        brls::LabelStyle::REGULAR,
+-        "menus/about/title"_i18n,
 +    // Per-release banner (bbootlogo.png on the Ryzhenka GitHub release).
 +    // Cached-only: AboutTab is the FIRST tab MainFrame addTabs (its
 +    // willAppear fires during construction), so a detached-thread refresh
@@ -42,20 +46,6 @@ index d6c4a74..5f513e5 100644
 +        this->addView(banner);
 +    }
 +
-     // Subtitle
-     brls::Label* subTitle = new brls::Label(
-         brls::LabelStyle::REGULAR,
-@@ -16,16 +34,36 @@ AboutTab::AboutTab()
-     // Copyright
-     brls::Label* copyright = new brls::Label(
-         brls::LabelStyle::DESCRIPTION,
--        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage",
-+        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage\n© 2025-2026 Dimasick-git (Ryazhenka rework)",
-         true);
-     copyright->setHorizontalAlign(NVG_ALIGN_CENTER);
-     this->addView(copyright);
- 
--    // Links
 +    // Ryazhenka ecosystem links — visible on About tab so users can find the
 +    // companion repos shipped with the pack without having to remember URLs.
 +    // (No network calls here — the synchronous health::run() that previously
@@ -63,7 +53,8 @@ index d6c4a74..5f513e5 100644
 +    // GitHub, which is why the app appeared to crash on launch.)
 +    this->addView(new brls::Header("menus/ryazhenka/ecosystem_title"_i18n));
 +    for (const auto& link : ryazhenka::kEcosystemLinks) {
-+        brls::ListItem* card = new brls::ListItem(std::string(link.name), std::string(link.url));
++        brls::ListItem* card = new brls::ListItem(std::string(link.name));
++        card->setValue(std::string(link.url).find("github.com") != std::string::npos ? "GitHub" : "Telegram", true, false);
 +        card->setHeight(LISTITEM_HEIGHT);
 +        // Open the link in the system applet browser instead of just buzzing.
 +        // util::openWebBrowser pops the Switch's own browser-applet, so users
@@ -77,12 +68,31 @@ index d6c4a74..5f513e5 100644
 +    }
 +
 +    // Disclaimers (donate link removed at user's request).
-     this->addView(new brls::Header("menus/about/disclaimers_title"_i18n));
-     brls::Label* links = new brls::Label(
-         brls::LabelStyle::SMALL,
--        "menus/about/disclaimers"_i18n + "\n" + "menus/about/donate"_i18n,
++    this->addView(new brls::Header("menus/about/disclaimers_title"_i18n));
++    brls::Label* links = new brls::Label(
++        brls::LabelStyle::SMALL,
 +        "menus/about/disclaimers"_i18n,
          true);
-     this->addView(links);
- }
+-    subTitle->setHorizontalAlign(NVG_ALIGN_CENTER);
+-    this->addView(subTitle);
++    this->addView(links);
+ 
+     // Copyright
+     brls::Label* copyright = new brls::Label(
+         brls::LabelStyle::DESCRIPTION,
+-        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage",
++        "menus/about/copyright"_i18n + "\n© 2020-2022 HamletDuFromage\n© 2025-2026 Dimasick-git (Ryazhenka rework)",
+         true);
+     copyright->setHorizontalAlign(NVG_ALIGN_CENTER);
+     this->addView(copyright);
+ 
+-    // Links
+-    this->addView(new brls::Header("menus/about/disclaimers_title"_i18n));
+-    brls::Label* links = new brls::Label(
+-        brls::LabelStyle::SMALL,
+-        "menus/about/disclaimers"_i18n + "\n" + "menus/about/donate"_i18n,
+-        true);
+-    this->addView(links);
+-}
 \ No newline at end of file
++}

@@ -1,5 +1,5 @@
 diff --git a/include/ams_tab.hpp b/include/ams_tab.hpp
-index 363a0a41a7800c6215dcc8832dc1e8738a3170ea..dff29e5bb93986c5ac786605f54fc4dfdb879624 100644
+index 363a0a4..dff29e5 100644
 --- a/include/ams_tab.hpp
 +++ b/include/ams_tab.hpp
 @@ -28,9 +28,6 @@ class AmsTab_Regular : public AmsTab
@@ -10,33 +10,40 @@ index 363a0a41a7800c6215dcc8832dc1e8738a3170ea..dff29e5bb93986c5ac786605f54fc4df
 -    std::set<std::string> GetLastDownloadedModules(const std::string& json_path);
 -    nlohmann::ordered_json SortDeepseaModules(const nlohmann::ordered_json& modules);
      std::string GetRepoName(const std::string& repo);
-
+ 
  public:
 diff --git a/source/ams_tab.cpp b/source/ams_tab.cpp
-index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e296cad3a 100644
+index f104c8d..6f8e563 100644
 --- a/source/ams_tab.cpp
 +++ b/source/ams_tab.cpp
-@@ -1,8 +1,10 @@
+@@ -1,10 +1,13 @@
  #include "ams_tab.hpp"
-
+ 
 +
  #include <filesystem>
  #include <iostream>
  #include <string>
 +#include <string_view>
-
+ 
  #include "confirm_page.hpp"
++#include "list_download_tab.hpp"
  #include "current_cfw.hpp"
-@@ -15,11 +17,23 @@
+ #include "dialogue_page.hpp"
+ #include "download.hpp"
+@@ -15,11 +18,27 @@
  namespace i18n = brls::i18n;
  using namespace i18n::literals;
-
+ 
 +namespace {
 +
 +std::string resolveReleaseMarker(const std::string& value) {
 +    constexpr std::string_view kLatest = "@latest_asset:";
 +    if (value.rfind(kLatest, 0) == 0) {
-+        return download::resolveLatestAssetUrl(value.substr(kLatest.size()));
++        const std::string repoAndAsset = value.substr(kLatest.size());
++        const auto selectorPos = repoAndAsset.find('#');
++        const std::string repo = repoAndAsset.substr(0, selectorPos);
++        const std::string selector = selectorPos == std::string::npos ? "" : repoAndAsset.substr(selectorPos + 1);
++        return download::resolveLatestAssetUrl(repo, ".zip", selector);
 +    }
 +    return value;
 +}
@@ -50,9 +57,9 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
 -    this->hekate = util::getValueFromKey(nxlinks, "hekate");
 +    this->hekate = util::getValueFromKey(nxlinks, "bootloaders");
  }
-
+ 
  void AmsTab::RegisterListItemAction(brls::ListItem* listItem) {}
-@@ -28,10 +42,16 @@ bool AmsTab::CreateDownloadItems(const nlohmann::ordered_json& cfw_links, bool h
+@@ -28,24 +47,46 @@ bool AmsTab::CreateDownloadItems(const nlohmann::ordered_json& cfw_links, bool h
  {
      std::vector<std::pair<std::string, std::string>> links;
      links = download::getLinksFromJson(cfw_links);
@@ -70,13 +77,22 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
 +                text_hekate = "menus/common/download"_i18n + hekate_links.front().first;
 +            }
 +        }
-
+ 
          for (const auto& link : links) {
-             bool pack = link.first.contains("[PACK]");
-@@ -42,10 +62,21 @@ bool AmsTab::CreateDownloadItems(const nlohmann::ordered_json& cfw_links, bool h
-             listItem->getClickEvent()->subscribe([this, text, text_hekate, url, hekate_url, hekate, pack, ams](brls::View* view) {
+-            bool pack = link.first.contains("[PACK]");
++            const bool pack = link.first.contains("[PACK]");
++            const bool ryazhenkaOnly = link.first.find("только для Ряженки") != std::string::npos;
+             std::string url = link.second;
+             std::string text("menus/common/download"_i18n + link.first + "menus/common/from"_i18n + url);
++            if (ryazhenkaOnly)
++                text += "\n\nВНИМАНИЕ: это обновление предназначено только для пользователей прошивки Ряженка.";
+             listItem = new brls::ListItem(link.first);
+             listItem->setHeight(LISTITEM_HEIGHT);
+-            listItem->getClickEvent()->subscribe([this, text, text_hekate, url, hekate_url, hekate, pack, ams](brls::View* view) {
++            listItem->getClickEvent()->subscribe([this, text, text_hekate, url, hekate_url, hekate, pack, ams, ryazhenkaOnly](brls::View* view) {
                  if (!erista && !std::filesystem::exists(MARIKO_PAYLOAD_PATH)) {
-                     brls::Application::crash("menus/errors/mariko_payload_missing"_i18n);
+-                    brls::Application::crash("menus/errors/mariko_payload_missing"_i18n);
++                    util::showDialogBoxInfo("menus/errors/mariko_payload_missing"_i18n);
 +                    return;
 +                }
 +                const std::string resolvedUrl = resolveReleaseMarker(url);
@@ -86,7 +102,9 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
                  }
 -                else {
 -                    CreateStagedFrames(text, url, erista, ams, hekate && !pack, text_hekate, hekate_url);
-+                const bool installHekate = hekate && !pack && !hekate_url.empty();
++                // Hekate-RYZ is paired only with the branded Ryazhenka entry;
++                // selecting original Atmosphere must never replace a user's bootloader.
++                const bool installHekate = hekate && ryazhenkaOnly && !pack && !hekate_url.empty();
 +                const std::string resolvedHekate = installHekate ? resolveReleaseMarker(hekate_url) : std::string{};
 +                if (installHekate && resolvedHekate.empty()) {
 +                    util::showDialogBoxInfo(fmt::format("menus/errors/no_internet_url"_i18n, hekate_url));
@@ -97,13 +115,13 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
              });
              this->RegisterListItemAction(listItem);
              this->addView(listItem);
-@@ -105,21 +136,11 @@ void AmsTab_Regular::CreateLists()
+@@ -105,21 +146,11 @@ void AmsTab_Regular::CreateLists()
      auto cfws = util::getValueFromKey(this->nxlinks, "cfws");
-
+ 
      this->addView(new brls::Label(brls::LabelStyle::DESCRIPTION, "menus/main/ams_text"_i18n + (CurrentCfw::running_cfw == CFW::ams ? "\n" + "menus/ams_update/current_ams"_i18n + CurrentCfw::getAmsInfo() : "") + (erista ? "\n" + "menus/ams_update/erista_rev"_i18n : "\n" + "menus/ams_update/mariko_rev"_i18n), true));
 -    CreateDownloadItems(util::getValueFromKey(cfws, "Atmosphere"));
 +    CreateDownloadItems(util::getValueFromKey(cfws, "Atmosphère"));
-
+ 
 -    this->addView(new brls::Label(
 -        brls::LabelStyle::DESCRIPTION,
 -        "menus/ams_update/deepsea_label"_i18n,
@@ -121,12 +139,12 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
 +    // and the workflow had no other Ryazhenka-specific use. Atmosphere builds
 +    // are still surfaced above via the cfws["Atmosphere"] entries.
  }
-
+ 
  std::string AmsTab_Regular::GetRepoName(const std::string& repo)
-@@ -127,101 +148,6 @@ std::string AmsTab_Regular::GetRepoName(const std::string& repo)
+@@ -127,101 +158,6 @@ std::string AmsTab_Regular::GetRepoName(const std::string& repo)
      return repo.substr(repo.find("/") + 1, repo.length());
  }
-
+ 
 -std::set<std::string> AmsTab_Regular::GetLastDownloadedModules(const std::string& json_path)
 -{
 -    nlohmann::ordered_json package = fs::parseJsonFile(json_path);
@@ -225,3 +243,20 @@ index f104c8dea59a2b1d21af8dc2351e3c4c96e8f6bc..b423828fc92578ac5eb513647e906b3e
  AmsTab_Custom::AmsTab_Custom(const nlohmann::ordered_json& nxlinks, const bool erista) : AmsTab(nxlinks, erista)
  {
      this->custom_packs = fs::parseJsonFile(CUSTOM_PACKS_PATH);
+@@ -230,6 +166,16 @@ AmsTab_Custom::AmsTab_Custom(const nlohmann::ordered_json& nxlinks, const bool e
+ 
+ void AmsTab_Custom::CreateLists()
+ {
++    // Keep the packaged catalogue separate from user-defined links and their delete actions.
++    const auto groups=util::getValueFromKey(this->nxlinks,"custom");
++    if (groups.is_object()) {
++        for (auto it=groups.begin();it!=groups.end();++it) {
++            const auto links=download::getLinksFromJson(*it);
++            if (links.empty()) continue;
++            this->addView(new brls::Header(it.key()));
++            ListDownloadTab::appendLinks(*this,contentType::custom,links);
++        }
++    }
+     this->addView(new brls::Label(
+         brls::LabelStyle::DESCRIPTION,
+         fmt::format("menus/ams_update/custom_packs_label"_i18n, CUSTOM_PACKS_PATH),

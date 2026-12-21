@@ -1,3 +1,4 @@
+#include "ryazhenka_haptics.hpp"
 #include "ryazhenka_touch.hpp"
 
 #include <atomic>
@@ -229,7 +230,9 @@ void tick() {
     if (!hidGetTouchScreenStates(&state, 1))
         return;
 
+    haptics::setTouchInput(true);
     sample(state);
+    haptics::setTouchInput(false);
 #endif
 }
 

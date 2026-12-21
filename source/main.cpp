@@ -34,6 +34,7 @@ CFW CurrentCfw::running_cfw;
 
 int main(int argc, char* argv[])
 {
+    if (R_FAILED(romfsInit())) return EXIT_FAILURE;
     // Init the app with the Ryazhenka style + theme wrapper (custom palettes
     // + narrower sidebar). Application takes ownership of both.
     if (!brls::Application::init(APP_TITLE, new ryazhenka::RyazhenkaStyle(), ryazhenka::theme::makeWrapper())) {
@@ -73,7 +74,6 @@ int main(int argc, char* argv[])
     pmdmntInitialize();
     pminfoInitialize();
     splInitialize();
-    romfsInit();
 
     CurrentCfw::running_cfw = CurrentCfw::getCFW();
 
