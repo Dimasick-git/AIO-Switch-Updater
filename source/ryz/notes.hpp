@@ -15,7 +15,7 @@ namespace notes {
 
 using Lines = std::vector<rel::NoteLine>;
 
-/* the beginning of the text in a box; fades out towards the bottom */
+/* the beginning of the text in a box: whole lines only, the last one is pale when there is more */
 void Preview(const Lines &n, float x, float top, float w, float bottom, float alpha);
 
 struct Page {

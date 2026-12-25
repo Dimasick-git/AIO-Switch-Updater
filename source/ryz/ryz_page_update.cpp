@@ -132,7 +132,7 @@ void Card(float alpha) {
              18, x + pad, y + 86, kCardW - 2 * pad, 26, k.dim, 4);
         return;
     }
-    notes::Preview(g_notes, x + pad, y + 66, kCardW - 2 * pad, y + kH - 58, alpha);
+    notes::Preview(g_notes, x + pad, y + 66, kCardW - 2 * pad, y + kH - 48, alpha);
     const char *all = T("Читать полностью", "Read all", "Alles lesen", "Tout lire", "Leer todo", "Leggi tutto");
     Line(all, 19, x + pad, y + kH - 22, k.hot);
     Glyph(G::Right, x + pad + LineW(all, 19) + 14, y + kH - 29, 20, k.hot);

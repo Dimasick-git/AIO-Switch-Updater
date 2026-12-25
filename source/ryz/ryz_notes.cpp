@@ -26,7 +26,9 @@ Face FaceOf(LineKind k, bool small) {
         default: return small ? Face{ 17, 24, 0, 8, false } : Face{ 20, 29, 0, 11, false };
     }
 }
-float NoteLeft(LineKind k, u8 level) { return k == LineKind::Bullet ? 24.f + level * 24.f : k == LineKind::Quote ? 20.f : 0.f; }
+float NoteLeft(LineKind k, u8 level, bool small) {
+    return k == LineKind::Bullet ? (small ? 18.f + level * 16.f : 24.f + level * 24.f) : k == LineKind::Quote ? (small ? 14.f : 20.f) : 0.f;
+}
 /* words in lines not wider than w; a word longer than the line stays whole */
 std::vector<std::string> Wrap(const std::string &s, int size, float w) {
     std::vector<std::string> o;
@@ -55,25 +57,34 @@ std::string Number(LineKind k, std::string &s) {
     s.erase(0, d + 2);
     return n;
 }
-float WriteSmall(const NoteLine &n, float x, float w, float base, float alpha) {
-    const Ink k = Inks(alpha);
-    const Face f = FaceOf(n.kind, true);
-    if (n.kind == LineKind::Rule) { float c[4]; Set(c, k.fg, alpha * 0.14f); Fill(x, base - 8, w, 1.5f, c); return 16.f; }
-    float soft[4]; Set(soft, k.fg, alpha * 0.86f);
-    const float *ink = f.head ? k.fg : n.kind == LineKind::Quote ? k.dim : soft;
-    const float left = n.kind == LineKind::Bullet ? 18.f + n.level * 16.f : n.kind == LineKind::Quote ? 14.f : 0.f;
-    std::string text = n.text;
-    const std::string num = Number(n.kind, text);
-    const int lines = Para(text, f.size, x + left, base, w - left, f.step, ink, 60);
-    float ac[4]; look::Accent(ac, alpha);
-    if (!num.empty()) Line(num, f.size, x + left - 4, base, ac, 2);
-    else if (n.kind == LineKind::Bullet) Fill(x + left - 14, base - f.size * 0.33f - 3, 6, 6, ac, 3);
-    if (n.kind == LineKind::Quote) { float c[4]; Set(c, k.fg, alpha * 0.22f); Fill(x, base - f.size * 0.86f, 3, lines * f.step - (f.step - f.size), c, 1.5f); }
-    return lines * f.step;
-}
-
-/* the text laid out in lines of the screen: y — the baseline, first — the first line of a paragraph (it has the dot or the bar) */
+/* a text laid out in lines of the screen: y — the baseline, first — the first line of a paragraph (it has the dot, the number or the bar) */
 struct Laid { std::string s, num; LineKind kind = LineKind::Text; u8 level = 0; bool first = true; int size = 0; float y = 0; };
+
+std::vector<Laid> Rows(const NoteLine &n, float w, bool small) {
+    Laid l;
+    l.kind = n.kind; l.level = n.level; l.size = FaceOf(n.kind, small).size;
+    if (n.kind == LineKind::Rule) return { l };
+    std::string text = n.text;
+    l.num = Number(n.kind, text);
+    std::vector<Laid> o;
+    for (auto &s : Wrap(text, l.size, w - NoteLeft(n.kind, n.level, small))) { l.s = s; o.push_back(l); l.first = false; }
+    return o;
+}
+void Write(const Laid &l, float x, float base, float w, float alpha, bool small) {
+    const Ink k = Inks(alpha);
+    const float left = NoteLeft(l.kind, l.level, small);
+    float c[4];
+    if (l.kind == LineKind::Rule) { Set(c, k.fg, alpha * 0.16f); Fill(x, base - 8, w, 1.5f, c); return; }
+    if (l.kind == LineKind::Bullet && l.first) {
+        const float dot = small ? 6.f : 7.f;
+        if (l.num.empty()) { look::Accent(c, alpha); Fill(x + left - (small ? 14.f : 18.5f), base - l.size * 0.33f - dot / 2, dot, dot, c, dot / 2); }
+        else { look::AccentInk(c, alpha); Line(l.num, l.size, x + left - 6, base, c, 2); }
+    }
+    if (l.kind == LineKind::Quote) { Set(c, k.fg, alpha * 0.22f); Fill(x, base - l.size * 0.94f, 3, FaceOf(l.kind, small).step, c, 1.5f); }
+    if (l.kind == LineKind::Heading && l.first && !small) { look::Accent(c, alpha); Fill(x - 20, base - l.size * 0.80f, 5, l.size * 0.88f, c, 2.5f); }
+    if (FaceOf(l.kind, small).head) Set(c, k.fg, alpha); else if (l.kind == LineKind::Quote) Set(c, k.dim, k.dim[3]); else Set(c, k.fg, alpha * 0.86f);
+    Line(l.s, l.size, x + left, base, c, 0, w - left);
+}
 
 class NotesPage final : public deck::Page {
     notes::Page p;
@@ -94,19 +105,13 @@ class NotesPage final : public deck::Page {
             const Face a = FaceOf(n.kind, false);
             if (n.kind == LineKind::Gap) { y += 10; continue; }
             if (!laid.empty()) y += a.before;
-            Laid l;
-            l.kind = n.kind; l.level = n.level; l.size = a.size;
-            if (n.kind == LineKind::Rule) { l.y = y + 13; laid.push_back(l); y += 26; continue; }
-            bool first = true;
-            std::string text = n.text;
-            l.num = Number(n.kind, text);
-            for (auto &s : Wrap(text, a.size, kColW - NoteLeft(n.kind, n.level))) {
-                l.s = s; l.first = first; first = false;
-                l.y = y + a.size * 0.82f;
-                laid.push_back(l);
-                y += a.step;
+            const bool rule = n.kind == LineKind::Rule;
+            for (Laid &l : Rows(n, kColW, false)) {
+                l.y = y + (rule ? 13.f : a.size * 0.82f);
+                laid.push_back(std::move(l));
+                y += rule ? 26.f : a.step;
             }
-            y += a.after;
+            if (!rule) y += a.after;
         }
         all = y;
         scroll.Range(0, std::max(0.f, all - kH));
@@ -146,26 +151,12 @@ public:
         if (laid.empty()) { deck::Nothing(p.icon, T("Здесь пока пусто", "Nothing here yet", "Hier ist noch nichts", "Rien ici pour l'instant", "Aquí no hay nada todavía", "Ancora niente qui"), "", "", alpha, nullptr, 0, deck::kTop + kH / 2); return; }
         const float off = scroll.At();
         gfx::PushClip(100, deck::kTop + kH + 14);
-        float ac[4]; look::Accent(ac, 1.f);
         for (const Laid &l : laid) {
             const float base = deck::kTop + l.y - off;
             if (base - l.size > deck::kTop + kH + 24 || base < 96) continue;
             const float seen = alpha * Smooth(C01(std::min(base - deck::kTop + 4, deck::kTop + kH + 6 - base) / 26.f));      /* each line fades by itself near the edges */
             if (seen <= 0.01f) continue;
-            const Ink k = Inks(seen);
-            const float x = kCol + NoteLeft(l.kind, l.level);
-            float c[4];
-            if (l.kind == LineKind::Rule) { Set(c, k.fg, seen * 0.16f); Fill(kCol, base - 8, kColW, 1.5f, c); continue; }
-            if (l.kind == LineKind::Bullet && l.first) {
-                Set(c, ac, seen);
-                if (l.num.empty()) Fill(x - 18.5f, base - l.size * 0.33f - 3.5f, 7, 7, c, 3.5f);
-                else Line(l.num, l.size, x - 6, base, c, 2);
-            }
-            if (l.kind == LineKind::Quote) { Set(c, k.fg, seen * 0.22f); Fill(kCol, base - l.size * 0.94f, 3, FaceOf(l.kind, false).step, c, 1.5f); }
-            if (l.kind == LineKind::Heading && l.first) { Set(c, ac, seen); Fill(kCol - 20, base - l.size * 0.80f, 5, l.size * 0.88f, c, 2.5f); }
-            const bool head = l.kind == LineKind::Title || l.kind == LineKind::Heading || l.kind == LineKind::Sub;
-            if (head) Set(c, k.fg, seen); else if (l.kind == LineKind::Quote) Set(c, k.dim, k.dim[3]); else Set(c, k.fg, seen * 0.86f);
-            Line(l.s, l.size, x, base, c, 0, kColW - NoteLeft(l.kind, l.level));
+            Write(l, kCol, base, kColW, seen, false);
         }
         gfx::PopClip();
         if (all <= kH + 1) return;
@@ -182,17 +173,25 @@ public:
 }  // namespace
 
 void Preview(const Lines &n, float x, float top, float w, float bottom, float alpha) {
-    gfx::PushClip((int)top, (int)bottom);
-    float at = top + 16;
+    std::vector<Laid> o;
+    float y = top + 16;
+    bool more = false;                        /* the box is full: the rest is on the page */
     size_t i = 0;
     while (i < n.size() && (n[i].kind == LineKind::Title || n[i].kind == LineKind::Gap)) i++;       /* the version is on the tile already */
-    for (; i < n.size() && at < bottom + 20; i++) {
-        const Face f = FaceOf(n[i].kind, true);
-        if (n[i].kind == LineKind::Gap) { at += 6; continue; }
-        at += f.before;
-        at += WriteSmall(n[i], x, w, at, alpha * Smooth(C01((bottom + 6 - at) / 34.f))) + f.after;
+    for (; i < n.size() && !more; i++) {
+        const Face a = FaceOf(n[i].kind, true);
+        if (n[i].kind == LineKind::Gap) { y += 6; continue; }
+        y += a.before;
+        for (Laid &l : Rows(n[i], w, true)) {
+            if ((more = y + a.size * 0.3f > bottom)) break;
+            l.y = y;
+            o.push_back(std::move(l));
+            y += n[i].kind == LineKind::Rule ? 16.f : a.step;
+        }
+        y += a.after;
     }
-    gfx::PopClip();
+    while (more && o.size() > 1 && (o.back().kind == LineKind::Rule || FaceOf(o.back().kind, true).head)) o.pop_back();     /* a heading without its text */
+    for (const Laid &l : o) Write(l, x, l.y, w, more && &l == &o.back() ? alpha * 0.45f : alpha, true);
 }
 std::unique_ptr<deck::Page> Open(Page p) { return std::make_unique<NotesPage>(std::move(p)); }
 
