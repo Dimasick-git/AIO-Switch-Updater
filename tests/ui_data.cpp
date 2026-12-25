@@ -36,20 +36,20 @@ int main(int argc, char** argv) {
     assert(fs::create_directory(path));
     fs::create_directory(path/"themes");
     auto load=[&] {return hand::load(path.string()+"/");};
-    assert(!load().valid && load().strength==5);
-    std::ofstream(path/"config.ini")<<"[ryazhahand]\ncurrent_theme=Amber\nglass_strength=24\n";
-    std::ofstream(path/"themes/Amber.ini")<<"\xef\xbb\xbf[theme]\r\nbg_color = #132435\r\ntext_color=ffffff\ns2_highlight_color_1=#ffb84d ; accent\n";
+    // no theme: RyazhaHome's orange defaults, sounds on
+    assert(!load().themed && load().highlight[0].g==0xB8 && load().sound);
+    std::ofstream(path/"config.ini")<<"[ryazhahand]\ncurrent_theme=Amber\nsound_effects=false\n";
+    std::ofstream(path/"themes/Amber.ini")<<"\xef\xbb\xbf[theme]\r\nbg_color = #132435\r\ns2_highlight_color_1=#00b4ff ; accent\r\ns2_highlight_color_2=ff00ff\n";
     auto v=load();
-    assert(v.valid && v.palette.accent.g==184 && v.strength==8);
-    std::ofstream(path/"glass_off.flag")<<"";
-    assert(load().strength==0);
-    std::ofstream(path/"theme.ini")<<"[theme]\nbg_color=zzzzzz\ntext_color=#222222";
-    assert(!load().valid);
+    assert(v.themed && v.highlight[0].r==0x00 && v.highlight[0].g==0xB4 && v.highlight[1].r==0xFF && !v.sound);
+    assert(v.highlight[2].g==0xE5);  // colour 3 missing in the theme: default kept
+    std::ofstream(path/"theme.ini")<<"[theme]\ns2_highlight_color_1=zzzzzz\nhighlight_color_1=#123456";
+    auto w=load();
+    assert(w.themed && w.highlight[0].r==0x12 && w.highlight[0].b==0x56);  // falls back to highlight_color_1
     fs::remove_all(path);
     if (argc>1) {
         auto sd=hand::load(std::string(argv[1])+"/");
-        assert(sd.valid);
-        std::cout<<sd.name<<" blur "<<sd.strength<<" accent "<<std::hex<<int(sd.palette.accent.r)<<int(sd.palette.accent.g)<<int(sd.palette.accent.b)<<"\n";
+        std::cout<<sd.name<<" accent "<<std::hex<<int(sd.highlight[0].r)<<int(sd.highlight[0].g)<<int(sd.highlight[0].b)<<"\n";
     }
     std::cout<<"OK\n";
 }

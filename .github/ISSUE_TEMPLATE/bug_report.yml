@@ -8,15 +8,15 @@ body:
       value: |
         Спасибо за репорт. Перед заполнением проверьте, что:
         - проблема воспроизводится с последнего release (`releases/latest`);
-        - в файле `/config/aio-switch-updater/log.txt` нет очевидной подсказки;
-        - желательно прикрепить диагностический отчёт из `Tools → Создать диагностический отчёт`.
+        - в [решении проблем](https://github.com/Dimasick-git/AIO-Switch-Updater/blob/main/docs/TROUBLESHOOTING.md) нет ответа;
+        - желательно прикрепить отчёт: `Инструменты → Диагностика → Сохранить отчёт`.
 
   - type: input
     id: version
     attributes:
       label: Версия Ryazhenka Updater
-      description: Из About tab или из имени релиза (например 7 или 2.23.3-ryazhenka.1).
-      placeholder: "7"
+      description: Видна в «Инструменты → О программе» и в имени выпуска.
+      placeholder: "1.26.0"
     validations:
       required: true
 
@@ -37,7 +37,7 @@ body:
     attributes:
       label: Шаги воспроизведения
       placeholder: |
-        1. Открыть Tools → …
+        1. Открыть «Инструменты» → …
         2. Нажать …
         3. Ожидаю X, получаю Y
     validations:
@@ -46,8 +46,8 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Логи / diag-отчёт
-      description: Содержимое или вставьте файл diag-*.txt
+      label: Отчёт программы
+      description: Содержимое файла config/aio-switch-updater/report-….txt
       render: shell
 
   - type: checkboxes

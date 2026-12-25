@@ -1,180 +1,98 @@
 #include "ryazhenka_haptics.hpp"
 
-#include <algorithm>
-#include <atomic>
-#include <chrono>
-
-#ifdef __SWITCH__
 #include <switch.h>
-#endif
-
-#include "constants.hpp"
-#include "fs.hpp"
-#include "ryazhenka_logger.hpp"
-#include "utils.hpp"
 
 namespace ryazhenka::haptics {
 
 namespace {
 
-using clock = std::chrono::steady_clock;
+constexpr float STRENGTH = 0.68f;
 
-// Two settings, mutated from the Settings screen (main/UI thread) and read by
-// the per-frame scheduler (also main/UI thread). Atomics keep them honest even
-// though every current caller is on the same thread.
-// Defaults: rumble ON at 33% strength out of the box (per user request).
-// init() still honours explicit haptics_enabled / haptics_strength values from
-// config.json, so this only affects fresh configs.
-std::atomic<bool> g_enabled{true};
-std::atomic<float> g_strength{0.68f};
-bool buttonHaptics = true, touchHaptics = true, touchInput = false;
+bool g_on = true, g_buttons = true, g_touch = true, g_byTouch = false;
+int g_pad = 0;                     // whose press it was: 0 - the console, 1-8 - a player
+u64 g_stopAt = 0, g_againAt = 0;   // ms; 0 - nothing waits
 
-// --- Frame-driven scheduler state (touched ONLY from the main/UI thread) ---
-//
-// History: an earlier revision spawned a detached std::thread per buzz to send
-// the stop value after a sleep. That model was the source of the "Program
-// closed" crashes the user kept hitting in Settings / Status: every focus and
-// every toggle fired a fresh thread that called libnx HID (hidSendVibration
-// values) concurrently with the main input poll, and the thread churn under
-// the tight applet heap was a reliable way to take the whole process down.
-//
-// borealis runs input handling, the click callbacks AND the per-frame
-// background preFrame() (which calls tick()) all on a single thread, so we can
-// drive the whole start → stop cycle from there with zero threads and zero
-// cross-thread HID access. This is exactly what the header has always
-// promised ("Frame-driven, non-blocking ... No worker threads").
-bool g_active = false;
-clock::time_point g_stopAt{};
+// What vibrates now. A Joy-Con on its own has one motor, everything else has two.
+HidVibrationDeviceHandle g_handles[2];
+int g_count = 0, g_of = -1;
+u32 g_style = 0;
 
-// Optional single follow-up buzz (used by error() for its double pulse).
-bool g_haveFollowup = false;
-float g_followupIntensity = 0.0f;
-int g_followupDuration = 0;
-clock::time_point g_followupAt{};
+u64 now() { return armTicksToNs(armGetSystemTick()) / 1000000; }
 
-#ifdef __SWITCH__
-HidVibrationDeviceHandle g_handheld[2];
-HidVibrationDeviceHandle g_dual[2];
-HidVibrationDeviceHandle g_full[2];
-bool g_initHandheld = false;
-bool g_initDual = false;
-bool g_initFull = false;
-
-void sendAll(float amp) {
-    HidVibrationValue v;
-    v.amp_low   = amp;
-    v.freq_low  = 160.0f;
-    v.amp_high  = amp;
-    v.freq_high = 320.0f;
-    HidVibrationValue values[2] = {v, v};
-    // Sending to a style that isn't currently connected is harmless.
-    if (g_initHandheld)
-        hidSendVibrationValues(g_handheld, values, 2);
-    if (g_initDual)
-        hidSendVibrationValues(g_dual, values, 2);
-    if (g_initFull)
-        hidSendVibrationValues(g_full, values, 2);
+void send(float amp)
+{
+    if (!g_count) return;
+    const HidVibrationValue v{amp, 160.f, amp, 320.f}, both[2] = {v, v};
+    hidSendVibrationValues(g_handles, both, g_count);
 }
-#else
-void sendAll(float /*amp*/) {}
-#endif
 
-// Begins a buzz at the already-scaled amplitude `amp` for `duration_ms`. Runs
-// on the main thread; the matching stop is delivered by tick().
-void startBuzz(float amp, int duration_ms) {
-    sendAll(amp);
-    g_stopAt = clock::now() + std::chrono::milliseconds(std::max(1, duration_ms));
-    g_active = true;
+// The controller of the last press, as it is connected now: a Joy-Con may have been attached or taken off since
+bool aim()
+{
+    const HidNpadIdType id = g_pad ? static_cast<HidNpadIdType>(HidNpadIdType_No1 + g_pad - 1) : HidNpadIdType_Handheld;
+    const u32 style = hidGetNpadStyleSet(id) & HidNpadStyleSet_NpadStandard;
+    if (g_count && g_of == g_pad && g_style == style) return true;
+    send(0.f);
+    g_count = 0;
+    if (!style) return false;
+    const int count = style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight) ? 1 : 2;
+    if (R_FAILED(hidInitializeVibrationDevices(g_handles, count, id, static_cast<HidNpadStyleTag>(style)))) return false;
+    g_count = count;
+    g_of = g_pad;
+    g_style = style;
+    return true;
+}
+
+void pulse(float strength, int ms)
+{
+    if (!g_on || !(g_byTouch ? g_touch : g_buttons) || !aim()) return;
+    send(strength * STRENGTH);
+    g_stopAt = now() + ms;
 }
 
 }  // namespace
 
-void configure(bool enabled, bool buttons, bool touch) {
-    buttonHaptics = buttons;
-    touchHaptics = touch;
-    if (enabled != isEnabled()) setEnabled(enabled);
+void configure(bool on, bool buttons, bool touch)
+{
+    if (g_on && !on) exit();
+    g_on = on;
+    g_buttons = buttons;
+    g_touch = touch;
 }
 
-void setTouchInput(bool active) { touchInput = active; }
-
-void init() {
-#ifdef __SWITCH__
-    Result rc1 = hidInitializeVibrationDevices(g_handheld, 2, HidNpadIdType_Handheld,
-                                               HidNpadStyleTag_NpadHandheld);
-    g_initHandheld = R_SUCCEEDED(rc1);
-    Result rc2 = hidInitializeVibrationDevices(g_dual, 2, HidNpadIdType_No1,
-                                               HidNpadStyleTag_NpadJoyDual);
-    g_initDual = R_SUCCEEDED(rc2);
-    Result rc3 = hidInitializeVibrationDevices(g_full, 2, HidNpadIdType_No1,
-                                               HidNpadStyleTag_NpadFullKey);
-    g_initFull = R_SUCCEEDED(rc3);
-
-    log::info(std::string("haptics: handheld=") + (g_initHandheld ? "ok" : "no") +
-              " dual=" + (g_initDual ? "ok" : "no") +
-              " full=" + (g_initFull ? "ok" : "no") +
-              " enabled=" + (g_enabled.load() ? "yes" : "no"));
-#else
-    log::info("haptics: stub (non-switch build)");
-#endif
+void from(int pad, bool touch)
+{
+    g_pad = pad;
+    g_byTouch = touch;
 }
 
-void exit() {
-    g_enabled.store(false);
-    g_active = false;
-    g_haveFollowup = false;
-    sendAll(0.0f);
-}
-
-void tick() {
-    const auto now = clock::now();
-
-    // Stop an expired buzz.
-    if (g_active && now >= g_stopAt) {
-        sendAll(0.0f);
-        g_active = false;
+void tick()
+{
+    const u64 t = now();
+    if (g_stopAt && t >= g_stopAt) {
+        send(0.f);
+        g_stopAt = 0;
     }
-
-    // Fire a queued follow-up once its delay elapses. pulse() re-applies the
-    // strength scaling and the enabled check.
-    if (g_haveFollowup && now >= g_followupAt) {
-        g_haveFollowup = false;
-        pulse(g_followupIntensity, g_followupDuration);
+    if (g_againAt && t >= g_againAt) {
+        g_againAt = 0;
+        pulse(0.55f, 40);
     }
 }
 
-void pulse(float intensity, int duration_ms) {
-    if (!g_enabled.load() || !(touchInput ? touchHaptics : buttonHaptics))
-        return;
-    const float amp = std::clamp(intensity, 0.0f, 1.0f) * g_strength.load();
-    startBuzz(amp, duration_ms);
+void exit()
+{
+    if (g_stopAt) send(0.f);
+    g_stopAt = g_againAt = 0;
 }
 
-void focus()   { pulse(0.48f, 36); }
-void click()   { pulse(0.60f, 50); }
+void focus() { pulse(0.48f, 36); }
+void click() { pulse(0.60f, 50); }
 void success() { pulse(0.85f, 100); }
 
-void error() {
-    if (!g_enabled.load())
-        return;
+void error()
+{
     pulse(0.55f, 50);
-    // Schedule the second buzz on the frame scheduler — no thread needed.
-    g_followupIntensity = 0.55f;
-    g_followupDuration  = 40;
-    g_followupAt        = clock::now() + std::chrono::milliseconds(110);
-    g_haveFollowup      = true;
+    g_againAt = g_stopAt ? now() + 110 : 0;
 }
-
-void setEnabled(bool enabled) {
-    g_enabled.store(enabled);
-    if (!enabled) {
-        g_active = false;
-        g_haveFollowup = false;
-        sendAll(0.0f);
-    }
-}
-
-bool isEnabled() { return g_enabled.load(); }
-
-void setStrength(float strength) { g_strength.store(std::clamp(strength, 0.0f, 1.0f)); }
 
 }  // namespace ryazhenka::haptics

@@ -1,28 +1,18 @@
 #pragma once
 
 #include "ryazhenka_catalog_data.hpp"
-#include <memory>
 
 namespace ryazhenka::catalog {
 
-// The first screen only reads local files. The next request runs via curl_multi on UI ticks.
+// The first screen only reads local files.
 Json loadNxLinks();
+// Once a turn: when the catalogue on the card is old, a thread of its own fetches a newer one for the next time.
 void pollRefresh();
+// After download::shutdown(): waits for that thread.
 void signalShutdown();
 
-class MetadataRequest {
-    struct Impl;
-    std::unique_ptr<Impl> request;
-public:
-    MetadataRequest();
-    ~MetadataRequest();
-    void start(const std::string& url);
-    bool poll(Json& result); // false while pending, empty result on error
-    void cancel();
-};
-
 inline constexpr char kReleaseRepo[] = "THZoria/NX_Firmware";
-Links cachedReleases();
-Links processReleases(const Json& data);
+// The answer about the releases, kept for the next time; when it is of no use, the last good one. Writes to the card: not for the interface.
+Json releaseData(const Json& data);
 
 } // namespace ryazhenka::catalog

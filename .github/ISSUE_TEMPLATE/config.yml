@@ -3,6 +3,6 @@ contact_links:
   - name: Telegram канал Ряженки
     url: https://t.me/Ryazhenkacfw
     about: Быстрые вопросы и обсуждения — в канале.
-  - name: Апстрим AIO-Switch-Updater
-    url: https://github.com/HamletDuFromage/aio-switch-updater/issues
-    about: Если баг существует и в оригинальном aio-switch-updater, репортите в апстрим.
+  - name: Решение проблем
+    url: https://github.com/Dimasick-git/AIO-Switch-Updater/blob/main/docs/TROUBLESHOOTING.md
+    about: Частые проблемы и что с ними делать.

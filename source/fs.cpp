@@ -1,122 +1,115 @@
 #include "fs.hpp"
 
-#include <borealis.hpp>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
-
-#include "constants.hpp"
-
-namespace i18n = brls::i18n;
-using namespace i18n::literals;
+#include <vector>
 
 namespace fs {
-    std::vector<std::string> splitString(const std::string& s, char delimiter)
+
+    bool replaceFile(const std::string& fresh, const std::string& path)
     {
-        std::vector<std::string> tokens;
-        std::string token;
-        std::istringstream tokenStream(s);
-        while (std::getline(tokenStream, token, delimiter)) {
-            tokens.push_back(token);
+        std::error_code ec;
+        const std::string old = path + ".aio-prev";
+        const bool existed = std::filesystem::is_regular_file(path, ec);
+        if (existed) {
+            std::filesystem::remove(old, ec);
+            std::filesystem::rename(path, old, ec);
+            if (ec) return false;
         }
-        return tokens;
+        std::filesystem::rename(fresh, path, ec);
+        std::error_code ignored;
+        if (ec) {
+            if (existed) std::filesystem::rename(old, path, ignored);
+            return false;
+        }
+        if (existed) std::filesystem::remove(old, ignored);
+        return true;
     }
 
     bool removeDir(const std::string& path)
     {
-        Result ret = 0;
-        FsFileSystem* fs = fsdevGetDeviceFileSystem("sdmc");
-        if (R_FAILED(ret = fsFsDeleteDirectoryRecursively(fs, path.c_str())))
-            return false;
-        return true;
+        FsFileSystem* sd = fsdevGetDeviceFileSystem("sdmc");
+        if (!sd) return false;
+        char name[FS_MAX_PATH] = "";
+        std::snprintf(name, sizeof name, "%s", path.c_str());
+        for (size_t n = std::char_traits<char>::length(name); n > 1 && name[n - 1] == '/';) name[--n] = 0;
+        return R_SUCCEEDED(fsFsDeleteDirectoryRecursively(sd, name));
     }
 
     nlohmann::ordered_json parseJsonFile(const std::string& path)
     {
         std::ifstream file(path);
-
-        std::string fileContent((std::istreambuf_iterator<char>(file)),
-                                (std::istreambuf_iterator<char>()));
-
-        if (nlohmann::ordered_json::accept(fileContent))
-            return nlohmann::ordered_json::parse(fileContent);
-        else
-            return nlohmann::ordered_json::object();
+        const std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        auto json = nlohmann::ordered_json::parse(content, nullptr, false);
+        return json.is_discarded() ? nlohmann::ordered_json::object() : json;
     }
 
-    void writeJsonToFile(nlohmann::ordered_json& data, const std::string& path)
+    bool writeJsonToFile(const nlohmann::ordered_json& data, const std::string& path)
     {
-        std::ofstream out(path);
-        out << data.dump(4);
+        return writeFile(path, data.dump(4));
+    }
+
+    bool writeFile(const std::string& path, const std::string& data)
+    {
+        const std::string fresh = path + ".aio-new";
+        FILE* f = std::fopen(fresh.c_str(), "wb");
+        if (!f) return false;
+        const bool written = std::fwrite(data.data(), 1, data.size(), f) == data.size();
+        if (std::fclose(f) == 0 && written && replaceFile(fresh, path)) return true;
+        std::remove(fresh.c_str());
+        return false;
     }
 
     bool copyFile(const std::string& from, const std::string& to)
     {
-        std::ifstream src(from, std::ios::binary);
-        std::ofstream dst(to, std::ios::binary);
-
-        if (src.good() && dst.good()) {
-            dst << src.rdbuf();
-            return true;
+        FILE* in = std::fopen(from.c_str(), "rb");
+        if (!in) return false;
+        const std::string fresh = to + ".aio-new";
+        FILE* out = std::fopen(fresh.c_str(), "wb");
+        bool ok = out != nullptr;
+        if (ok) {
+            std::vector<char> buf(256 * 1024);
+            size_t n = 0;
+            while (ok && (n = std::fread(buf.data(), 1, buf.size(), in)) > 0) ok = std::fwrite(buf.data(), 1, n, out) == n;
+            ok = !std::ferror(in) && ok;
+            ok = std::fclose(out) == 0 && ok;
         }
+        std::fclose(in);
+        if (ok && replaceFile(fresh, to)) return true;
+        std::remove(fresh.c_str());
         return false;
     }
 
-    void createTree(std::string path)
+    void createTree(const std::string& path)
     {
-        std::string delimiter = "/";
-        size_t pos = 0;
-        std::string token;
-        std::string directories("");
-        while ((pos = path.find(delimiter)) != std::string::npos) {
-            token = path.substr(0, pos);
-            directories += token + "/";
-            std::filesystem::create_directory(directories);
-            path.erase(0, pos + delimiter.length());
-        }
+        std::error_code ec;
+        for (size_t at = path.find('/', 1); at != std::string::npos; at = path.find('/', at + 1))
+            std::filesystem::create_directory(path.substr(0, at), ec);
     }
 
     std::string copyFiles(const std::string& path)
     {
-        std::string error = "";
-        if (std::filesystem::exists(path)) {
-            std::string str;
-            std::ifstream in(path);
-            if (in) {
-                while (std::getline(in, str)) {
-                    if (str.size() > 0) {
-                        auto toMove = splitString(str, '|');
-                        if (std::filesystem::exists(toMove[0]) && toMove.size() > 1) {
-                            copyFile(toMove[0], toMove[1]);
-                        }
-                        else {
-                            error += toMove[0] + "\n";
-                        }
-                    }
-                }
-            }
+        std::string failed;
+        std::ifstream in(path);
+        std::string line;
+        while (in && std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue;
+            const size_t bar = line.find('|');
+            if (bar == std::string::npos || !copyFile(line.substr(0, bar), line.substr(bar + 1))) failed += (failed.empty() ? "" : "\n") + line;
         }
-        if (error == "") {
-            error = "menus/common/all_done"_i18n;
-        }
-        else {
-            error = "menus/tools/batch_copy_not_found"_i18n + error;
-        }
-        return error;
+        return failed;
     }
 
     std::set<std::string> readLineByLine(const std::string& path)
     {
         std::set<std::string> res;
-        std::ifstream lines(path);
+        std::ifstream in(path);
         std::string line;
-        if (lines) {
-            while (std::getline(lines, line)) {
-                if (line.size() > 0) {
-                    if (line.back() == '\r')
-                        line.pop_back();
-                    res.insert(line);
-                }
-            }
+        while (in && std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (!line.empty()) res.insert(line);
         }
         return res;
     }

@@ -15,7 +15,7 @@ body:
     id: solution
     attributes:
       label: Как вы это видите?
-      placeholder: "Например, добавить кнопку в Tools, которая делает…"
+      placeholder: "Например, добавить кнопку в «Инструменты», которая делает…"
     validations:
       required: true
 
@@ -25,8 +25,3 @@ body:
       label: Альтернативы, которые рассматривали
       placeholder: "Можно было бы использовать существующий X, но он…"
 
-  - type: input
-    id: upstream
-    attributes:
-      label: Есть ли это в апстриме HamletDuFromage/aio-switch-updater?
-      placeholder: "Нет / да (ссылка на issue)"

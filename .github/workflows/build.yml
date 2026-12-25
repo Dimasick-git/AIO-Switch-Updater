@@ -34,11 +34,7 @@ jobs:
       - name: Mark workspace as safe for git
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE/lib/borealis"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/TegraExplorer"
-
-      - name: Verify Ryazhenka patches are intact
-        run: bash scripts/ryazhenka/apply-patches.sh --check
 
       - name: Install host dependencies
         run: |
@@ -54,10 +50,32 @@ jobs:
           done
           apt-get install -y build-essential zip python3
 
-      - name: Verify loader preservation
+      - name: Verify what an update keeps, removes and finishes
         run: |
           g++ -std=c++17 -Iinclude tests/kip_update.cpp -o /tmp/test-kip
           /tmp/test-kip
+          g++ -std=c++20 -Iinclude tests/leftovers.cpp -o /tmp/test-leftovers
+          /tmp/test-leftovers
+          g++ -std=c++20 -Iinclude tests/settings.cpp -o /tmp/test-settings
+          /tmp/test-settings
+          g++ -std=c++20 -Iinclude tests/staged.cpp -o /tmp/test-staged
+          /tmp/test-staged
+          g++ -std=c++20 -Iinclude -Isource/ryz tests/relay.cpp -o /tmp/test-relay
+          /tmp/test-relay
+          g++ -std=c++20 -Itests/shim -Isource/ryz tests/load.cpp -o /tmp/test-load
+          /tmp/test-load
+          g++ -std=c++20 -Itests/shim -Isource/ryz tests/pads.cpp -o /tmp/test-pads
+          /tmp/test-pads
+          g++ -std=c++20 -Isource/ryz tests/rails.cpp -o /tmp/test-rails
+          /tmp/test-rails
+          g++ -std=c++20 -Isource/ryz tests/unpacked.cpp -o /tmp/test-unpacked
+          /tmp/test-unpacked
+          g++ -std=c++20 -D_GLIBCXX_ASSERTIONS -Iinclude tests/version.cpp -o /tmp/test-version
+          /tmp/test-version
+          g++ -std=c++20 -pthread -Iinclude tests/later.cpp -o /tmp/test-later
+          /tmp/test-later
+          g++ -std=c++20 -Iinclude tests/ui_data.cpp -o /tmp/test-ui-data
+          /tmp/test-ui-data
 
       - name: Read APP_VERSION from Makefile
         id: version
@@ -80,11 +98,13 @@ jobs:
             echo "::notice::Will publish release ${tag}"
           fi
 
-      - name: Build aiosu-forwarder
-        run: make -C aiosu-forwarder -f Makefile
-
       - name: Build ryazhenka-updater.nro
         run: make -j"$(nproc)"
+
+      - name: Verify that the program can replace itself
+        run: |
+          g++ -std=c++20 -Iinclude tests/update_install.cpp -o /tmp/test-update
+          /tmp/test-update ryazhenka-updater.nro
 
       - name: Pack release zip
         run: bash scripts/ryazhenka/pack-release.sh
@@ -103,27 +123,26 @@ jobs:
           path: Ryazhenka_AIO.zip
           if-no-files-found: error
 
+      # The program shows this text to the user, so it is written for people: the section of CHANGELOG.md
+      - name: Write the release notes
+        run: |
+          awk -v head="## [${APP_VERSION}]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md \
+            | sed -e 's/^### Added$/### Новое/' -e 's/^### Changed$/### Изменилось/' -e 's/^### Fixed$/### Исправлено/' -e 's/^### Removed$/### Убрано/' > release-notes.md
+          grep -q '[^[:space:]]' release-notes.md || { echo "CHANGELOG.md has no section for ${APP_VERSION}" >&2; exit 1; }
+          cat >> release-notes.md <<'EOF'
+          ### Установка
+
+          Скачайте `Ryazhenka_AIO.zip` и распакуйте в корень карты с заменой файлов.
+          Либо обновитесь в самой программе: «Инструменты → Обновить программу».
+          EOF
+
       - name: Publish or refresh GitHub Release
         if: github.ref == 'refs/heads/main' && github.event.inputs.skip_release != 'true' && ((github.event_name == 'push' && steps.version.outputs.tag_exists != 'true') || (github.event_name == 'workflow_dispatch' && inputs.republish_current_release == true))
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: ${{ steps.version.outputs.tag }}
-          body: |
-            **Ряженка Updater ${{ steps.version.outputs.tag }}**
-
-            * Версия: `${{ steps.version.outputs.version }}` (из `Makefile::APP_VERSION`)
-            * Коммит: `${{ github.sha }}`
-            * Сборка CI: №${{ github.run_number }}
-            * Дата: ${{ github.event.head_commit.timestamp }}
-
-            Установка: скачайте `Ryazhenka_AIO.zip` и распакуйте в корень SD,
-            либо положите `ryazhenka-updater.nro` в `/switch/aio-switch-updater/`
-            (имя на SD остаётся `aio-switch-updater.nro` для совместимости с
-            внутриприложным апдейтером).
-
-            Чтобы выпустить следующий релиз — поднимите `APP_VERSION` в
-            `Makefile` и запушьте в main.
+          name: Ryazhenka Updater ${{ steps.version.outputs.version }}
+          body_path: release-notes.md
           prerelease: false
           make_latest: "true"
           overwrite_files: true

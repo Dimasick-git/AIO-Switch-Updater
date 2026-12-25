@@ -1,159 +1,161 @@
+/*
+ * Ryazhenka Updater — the start of the program and its main loop. Everything on the screen is in source/ryz.
+ * Copyright (c) 2026 Dimasick-git (RCU). GPL-3.0.
+ */
 #include <switch.h>
 
-#include <borealis.hpp>
 #include <curl/curl.h>
-#include <filesystem>
-#include <json.hpp>
 
+#include <algorithm>
+#include <array>
+
+#include "app.hpp"
 #include "constants.hpp"
 #include "current_cfw.hpp"
+#include "download.hpp"
 #include "fs.hpp"
-#include "main_frame.hpp"
-#include "ryazhenka_branding.hpp"
-#include "ryazhenka_config.hpp"
-#include "ryazhenka_audio.hpp"
-#include "ryazhenka_background.hpp"
-#include "ryazhenka_banner.hpp"
+#include "pads.hpp"
 #include "ryazhenka_catalog.hpp"
 #include "ryazhenka_crash_handler.hpp"
 #include "ryazhenka_haptics.hpp"
 #include "ryazhenka_logger.hpp"
-#include "ryazhenka_splash.hpp"
-#include "ryazhenka_style.hpp"
-#include "ryazhenka_theme.hpp"
-#include "ryazhenka_touch.hpp"
-// system_info / version_check headers intentionally not included — see body
-#include "warning_page.hpp"
-
-namespace i18n = brls::i18n;
-using namespace i18n::literals;
-
-//TimeServiceType __nx_time_service_type = TimeServiceType_System;
+#include "sys.hpp"
 
 CFW CurrentCfw::running_cfw;
+// libnx: 1 — the applet or the application ends together with the program, instead of going back to the homebrew loader.
+extern "C" u32 __nx_applet_exit_mode;
 
-int main(int argc, char* argv[])
+namespace {
+
+// RyazhaHome opens the program from its settings on the tab it wants: --tab=update, parts or tools; --tab=firmware — the page of
+// the system firmware (app::Firmware). -1: started by itself.
+int tabOf(int argc, char** argv)
+{
+    static constexpr const char* TABS[] = {"update", "parts", "tools", "firmware"};
+    for (int i = 1; i < argc; ++i)
+        for (int k = 0; k < 4; ++k)
+            if (argv[i] && std::string("--tab=") + TABS[k] == argv[i]) return k;
+    return -1;
+}
+
+// For the journal: how long the start took and which frames came late. Only frames one right after another count.
+struct Part { u32 all = 0, late = 0; };
+struct Slow { u32 at = 0, ms = 0, turn = 0; };
+struct Pace {
+    u64 born = armGetSystemTick(), last = 0, turn = 0;    // turn — what the logic of this frame took, the rest is the drawing
+    u32 first = 0;                           // ms from the start of the program to the first picture
+    Part start, work;                        // the first two seconds of the picture, everything after them
+    std::array<Slow, 6> slow{};              // the longest ones: when, how long and how much of it was the logic
+    static u32 ms(u64 ticks) { return (u32)(armTicksToNs(ticks) / 1000000); }
+    void frame()
+    {
+        const u64 t = armGetSystemTick();
+        const u32 at = ms(t - born), long_ = last ? (u32)(armTicksToNs(t - last) / 1000) : 0;    // us
+        last = t;
+        if (!first) first = at;
+        if (!long_) return;
+        Part& part = at < first + 2000 ? start : work;
+        ++part.all;
+        if (long_ < 19000) return;
+        ++part.late;
+        auto least = std::min_element(slow.begin(), slow.end(), [](const Slow& a, const Slow& b) { return a.ms < b.ms; });
+        if (long_ / 1000 > least->ms) *least = {at, long_ / 1000, ms(turn)};
+    }
+    void rest() { last = 0; }
+    void tell()
+    {
+        std::sort(slow.begin(), slow.end(), [](const Slow& a, const Slow& b) { return a.at < b.at; });
+        std::string s = "[app] first picture after " + std::to_string(first) + " ms; late frames: " + std::to_string(start.late) + " of " + std::to_string(start.all) +
+                        " at the start, " + std::to_string(work.late) + " of " + std::to_string(work.all) + " later;";
+        for (const Slow& f : slow) if (f.ms) s += " " + std::to_string(f.at) + "+" + std::to_string(f.ms) + "(" + std::to_string(f.turn) + ")";
+        ryazhenka::log::info(s);
+    }
+} g_pace;
+
+void loop()
+{
+    constexpr u64 DIRECTIONS = HidNpadButton_AnyLeft | HidNpadButton_AnyRight | HidNpadButton_AnyUp | HidNpadButton_AnyDown;
+    constexpr u64 FIRST = 400, NEXT = 95;    // ms: a held direction repeats
+    auto now = [] { return armTicksToNs(armGetSystemTick()) / 1000000; };
+    pads::Reader reader;
+    u64 repeat = 0;
+    bool touched = false;    // the journal says once that the screen answers
+    while (!app::Done()) {
+        if (!appletMainLoop()) app::Close();    // HOME, turning the console off
+        const u64 t = now();
+        const pads::Out in = reader.Turn(pads::Read(), t);
+        u64 dir = in.down & DIRECTIONS;
+        if (dir) repeat = t + FIRST;
+        else if ((in.held & DIRECTIONS) && t >= repeat) { dir = in.held & DIRECTIONS; repeat = t + NEXT; }
+        HidTouchScreenState touch{};
+        const bool finger = hidGetTouchScreenStates(&touch, 1) && touch.count > 0;
+        if (in.down) ryazhenka::haptics::from(in.who, false);
+        else if (finger) ryazhenka::haptics::from(0, true);
+        if (finger && !touched) ryazhenka::log::info("[app] the first finger at " + std::to_string(touch.touches[0].x) + ", " + std::to_string(touch.touches[0].y));
+        touched = touched || finger;
+        g_pace.turn = armGetSystemTick();
+        app::Turn(in.down, dir & HidNpadButton_AnyLeft, dir & HidNpadButton_AnyRight, dir & HidNpadButton_AnyUp, dir & HidNpadButton_AnyDown, finger, touch.touches[0].x, touch.touches[0].y);
+        g_pace.turn = armGetSystemTick() - g_pace.turn;
+        ryazhenka::catalog::pollRefresh();
+        if (app::Busy()) { app::Draw(1.f); g_pace.frame(); }
+        else { g_pace.rest(); svcSleepThread(16000000); }    // nothing moves: the picture on the screen stays as it is
+    }
+}
+
+}  // namespace
+
+int main(int argc, char** argv)
 {
     if (R_FAILED(romfsInit())) return EXIT_FAILURE;
-    // Init the app with the Ryazhenka style + theme wrapper (custom palettes
-    // + narrower sidebar). Application takes ownership of both.
-    if (!brls::Application::init(APP_TITLE, new ryazhenka::RyazhenkaStyle(), ryazhenka::theme::makeWrapper())) {
-        brls::Logger::error("Unable to init Borealis application");
-        return EXIT_FAILURE;
-    }
-
-    // Install crash handler AFTER borealis init so its logger is usable.
-    try { ryazhenka::crash::install(); } catch (...) {}
-    try { ryazhenka::branding::applyBranding(); } catch (...) {}
-    // Apply the persisted palette (defaults to Ryazhenka) before any view shows.
-    try { ryazhenka::theme::loadAndApplyFromConfig(); } catch (...) {}
-    // Animated procedural background behind the whole UI.
-    try { brls::Application::setBackground(new ryazhenka::WaveBackground()); } catch (...) {}
-
-    nlohmann::ordered_json languageFile = fs::parseJsonFile(LANGUAGE_JSON);
-    if (languageFile.find("language") != languageFile.end())
-        i18n::loadTranslations(languageFile["language"]);
-    else
-        i18n::loadTranslations(); // system locale fallback, same as upstream
-
-        //appletInitializeGamePlayRecording();
-
-        // Setup verbose logging on PC
-#ifndef __SWITCH__
-    brls::Logger::setLogLevel(brls::LogLevel::DEBUG);
-#endif
-
+    pads::Setup();
+    hidInitializeTouchScreen();
+    nifmInitialize(NifmServiceType_Admin);    // first: the kind asked for later does not count, and the network settings need this one
+    setInitialize();
     setsysInitialize();
     plInitialize(PlServiceType_User);
     nsInitialize();
-    socketInitializeDefault();
+    // GitHub answers from far away, after about 0.1 s. A download can't be faster than one receive buffer in that time: libnx starts with
+    // 64 KB and lets it grow to 256. While the card is being written it does not grow at all, so what it starts with counts as well.
+    SocketInitConfig net = *socketGetDefaultInitConfig();
+    net.tcp_rx_buf_size = 256u << 10;
+    net.tcp_rx_buf_max_size = 1u << 20;
+    const bool wide = R_SUCCEEDED(socketInitialize(&net));
+    if (!wide) socketInitializeDefault();
     nxlinkStdio();
-    // curl_global_init must be called once after the socket layer is up and
-    // before ANY curl_easy_init() — including calls from background threads.
+    // Once, after the sockets and before any other call, also from other threads.
     curl_global_init(CURL_GLOBAL_ALL);
     pmdmntInitialize();
     pminfoInitialize();
     splInitialize();
 
+    fs::createTree(CONFIG_PATH);
+    ryazhenka::log::init();
+    ryazhenka::crash::install();
+    ryazhenka::log::info(std::string(APP_TITLE " " APP_VERSION) + (wide ? "" : ", small network buffers"));
     CurrentCfw::running_cfw = CurrentCfw::getCFW();
 
-    fs::createTree(CONFIG_PATH);
-
-    brls::Logger::setLogLevel(brls::LogLevel::DEBUG);
-    brls::Logger::debug("Start");
-    try { ryazhenka::log::init(); } catch (...) {}
-    try { ryazhenka::log::info("Ryazhenka Updater started"); } catch (...) {}
-    try { ryazhenka::haptics::init(); } catch (...) {}
-    try { ryazhenka::audio::init(); } catch (...) {}
-    try { ryazhenka::touch::init(); } catch (...) {}
-
-    // Global UI feedback: borealis fires this whenever focus moves between
-    // views, so we get a click+buzz on EVERY menu navigation without needing
-    // every widget to be a RyazhenkaCard (none of them actually are — the card
-    // class was never instantiated, which is why sound/haptics only ever fired
-    // from the Settings toggles before). Both calls run on the UI thread and
-    // are no-ops when the respective feature is disabled.
-    try {
-        brls::Application::getGlobalFocusChangeEvent()->subscribe([](brls::View*) {
-            try { ryazhenka::audio::focus(); } catch (...) {}
-            try { ryazhenka::haptics::focus(); } catch (...) {}
-        });
-    } catch (...) {}
-    // Banner async refresh is intentionally NOT kicked off here. Spawning a
-    // detached std::thread that does curl at startup is exactly the pattern
-    // that crashed the app on launch and was ripped out in commit ca62519
-    // ("rip out every startup-time network/thread/service call"). The cache
-    // is now refreshed lazily — banner::makeImage() triggers refreshAsync()
-    // itself when the cache is stale, so the first user-visible "About" or
-    // "Tools" open does the fetch, never the startup path.
-    // sysinfo::collect() and version_check::scheduleBackgroundCheck() are
-    // intentionally NOT called here. They each touch the filesystem and the
-    // network respectively, and on Switch their failure modes (filesystem_
-    // error on libstdc++, mbedtls SSL state on detached curl threads) were
-    // showing up as a black screen on launch. They are still in the codebase
-    // and can be triggered on-demand from the Status tab if/when the user
-    // opens it — by that point the UI is up and a hang/crash there is at
-    // worst a single-tab problem, not an app-launch problem.
-
-    if (std::filesystem::exists(HIDDEN_AIO_FILE)) {
-        // Show the branded splash first; once the dwell elapses it builds
-        // MainFrame and pushes it on top. MainFrame is opaque and its B
-        // action is a no-op, so the splash sits invisibly underneath and the
-        // user can never navigate back to it.
-        //
-        // We do NOT popView the splash. brls::Application::popView has a
-        // hard guard `if (viewStack.size() <= 1) return;` — it refuses to
-        // pop the root view — so calling popView while the splash is the
-        // only view on the stack silently no-ops, the callback never fires,
-        // and the splash sits there forever. That was the real source of
-        // the "бесконечная загрузка" the user reported.
-        brls::Application::pushView(new ryazhenka::Splash([] {
-            brls::Application::pushView(new MainFrame());
-        }));
+    const bool on = app::Start(tabOf(argc, argv));
+    if (on) {
+        loop();
+        g_pace.tell();
+        // Who still reads the network has to stop before curl goes.
+        download::shutdown();
+        ryazhenka::catalog::signalShutdown();
+        app::Stop();
     }
-    else {
-        brls::Application::pushView(new WarningPage("menus/main/launch_warning"_i18n));
-    }
+    // An installation has removed /hbmenu.nro, and the loader would look for it now: the error 2347-0003. Homebrew Menu closes the same way.
+    if (sys::LoaderLost()) __nx_applet_exit_mode = 1;
 
-    while (brls::Application::mainLoop())
-        ;
-
-    try { ryazhenka::audio::exit(); } catch (...) {}
-    try { ryazhenka::haptics::exit(); } catch (...) {}
-    // Tell any in-flight banner refresh to stop touching curl before we tear
-    // it down. The worker is detached, so we don't join — we just signal and
-    // let curl_global_cleanup race-free because the thread will short-circuit
-    // before its next curl_easy_init / setopt / perform.
-    try { ryazhenka::banner::signalShutdown(); } catch (...) {}
-    try { ryazhenka::catalog::signalShutdown(); } catch (...) {}
-    romfsExit();
     splExit();
     pminfoExit();
     pmdmntExit();
     curl_global_cleanup();
     socketExit();
     nsExit();
-    setsysExit();
     plExit();
-    return EXIT_SUCCESS;
+    setsysExit();
+    setExit();
+    nifmExit();
+    romfsExit();
+    return on ? EXIT_SUCCESS : EXIT_FAILURE;
 }

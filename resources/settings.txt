@@ -1,0 +1,211 @@
+ryazhenka-settings 1
+# все версии настроек, что ставили выпуски до v8.1.5: такой файл пользователь не менял; crc32 размер путь
+6522df69 8 atmosphere/bluetooth_devices.db
+8845924b 448 atmosphere/config/override_config.ini
+2be1f5ab 465 atmosphere/config/override_config.ini
+aeb8a452 3953 atmosphere/config/system_settings.ini
+c2829130 3953 atmosphere/config/system_settings.ini
+1ab6ea49 4077 atmosphere/config/system_settings.ini
+2d54d0f4 27 boot.ini
+0a50f32d 29 boot.ini
+4b60ac15 388 bootloader/hekate_ipl.ini
+83f1c3b9 411 bootloader/hekate_ipl.ini
+ac5246e8 423 bootloader/hekate_ipl.ini
+99e69d55 437 bootloader/hekate_ipl.ini
+64667f08 461 bootloader/ini/more_configs.ini
+b49befed 461 bootloader/ini/more_configs.ini
+823af216 148 bootloader/nyx.ini
+00000000 0 config/aio-switch-updater/.aio-switch-updater
+9f9d9ab0 272 config/aio-switch-updater/custom_packs.json
+a5766b70 274 config/aio-switch-updater/custom_packs.json
+da37b16c 337 config/aio-switch-updater/hide_tabs.json
+9cd33034 340 config/aio-switch-updater/hide_tabs.json
+2f27bd2f 388 config/aio-switch-updater/hide_tabs.json
+f3b7d395 317 config/aio-switch-updater/preserve.txt
+c9778a45 351 config/aio-switch-updater/preserve.txt
+3952a9f7 2068 config/Fizeau/config.ini
+6c3d47b5 2068 config/Fizeau/config.ini
+b8eee0b4 2069 config/Fizeau/config.ini
+a419a5f2 2125 config/Fizeau/config.ini
+aaa3d25d 68 config/Fizeau/period_overrides.ini
+dfb78dd6 13 config/Fizeau/ui_language.ini
+7c3ece87 8 config/nx-ovlloader/heap_size.bin
+5756670c 205 config/ryazha-home/github.ini
+b8e68dd4 53 config/ryazhahand/config.ini
+d2839107 395 config/ryazhahand/config.ini
+b0b7ac36 836 config/ryazhahand/config.ini
+17e14b12 875 config/ryazhahand/config.ini
+43d36b29 875 config/ryazhahand/config.ini
+bcced584 1357 config/ryazhahand/config.ini
+74ea965f 1639 config/ryazhahand/config.ini
+5a1e3ddb 119 config/ryazhahand/fuse.ini
+ad635a08 135 config/ryazhahand/fuse.ini
+ac9bc7a1 246 config/ryazhahand/led.ini
+b310153d 316 config/ryazhahand/overlays.ini
+5574ba83 825 config/ryazhahand/overlays.ini
+906c453d 827 config/ryazhahand/overlays.ini
+92b4edb2 828 config/ryazhahand/overlays.ini
+5f8b4be1 1065 config/ryazhahand/overlays.ini
+1246a0c2 1346 config/ryazhahand/overlays.ini
+c956864e 57 config/ryazhahand/packages.ini
+1955edce 211 config/ryazhahand/packages.ini
+df7a7fea 1665 config/ryazhahand/theme.ini
+9e888549 1735 config/ryazhahand/theme.ini
+fefcc4c5 2026 config/ryazhahand/theme.ini
+290706d7 3216 config/ryazhahand/theme.ini
+770dbae9 3230 config/ryazhahand/theme.ini
+a172da97 14 config/ryazhahand/themes/classic.ini
+9e888549 1735 config/ryazhahand/themes/Midnight_Amber.ini
+19dfd536 2855 config/ryazhahand/themes/Midnight_Amber.ini
+2e7070db 2847 config/ryazhahand/themes/Ocean_Blue.ini
+203e7d5e 3082 config/ryazhahand/themes/Ocean_Blue.ini
+a172da97 14 config/ryazhahand/themes/Ryazha.ini
+df7a7fea 1665 config/ryazhahand/themes/Ryazha_Amber_mode.ini
+19dfd536 2855 config/ryazhahand/themes/Ryazha_Amber_mode.ini
+e845d9e4 1598 config/ryazhahand/themes/Ryazha_Blue_Gradient.ini
+589fcb1b 2790 config/ryazhahand/themes/Ryazha_Blue_Gradient.ini
+b55a67d5 897 config/ryazhahand/themes/Ryazha_Cyber_Forest.ini
+60b00a9f 2089 config/ryazhahand/themes/Ryazha_Cyber_Forest.ini
+73c03401 1856 config/ryazhahand/themes/Ryazha_Cyberpunk.ini
+7e3f26d8 3048 config/ryazhahand/themes/Ryazha_Cyberpunk.ini
+6aecf694 1598 config/ryazhahand/themes/Ryazha_Dark_Elegance.ini
+9b1a3770 2790 config/ryazhahand/themes/Ryazha_Dark_Elegance.ini
+931bf543 1817 config/ryazhahand/themes/Ryazha_defolt_green.ini
+b0fe09e7 3008 config/ryazhahand/themes/Ryazha_defolt_green.ini
+370d49da 713 config/ryazhahand/themes/Ryazha_Galactic_Core.ini
+e8fcf985 1905 config/ryazhahand/themes/Ryazha_Galactic_Core.ini
+76010755 675 config/ryazhahand/themes/Ryazha_Holographic_UI.ini
+b88b3385 1867 config/ryazhahand/themes/Ryazha_Holographic_UI.ini
+da5b7b1e 1598 config/ryazhahand/themes/Ryazha_Kvas1ck_popyor.ini
+2669eeb1 2790 config/ryazhahand/themes/Ryazha_Kvas1ck_popyor.ini
+ad2c2800 697 config/ryazhahand/themes/Ryazha_Molten_Lava.ini
+d465aebd 1889 config/ryazhahand/themes/Ryazha_Molten_Lava.ini
+377944f4 638 config/ryazhahand/themes/Ryazha_Neon_Samurai.ini
+5e287aa4 1830 config/ryazhahand/themes/Ryazha_Neon_Samurai.ini
+56979f03 1598 config/ryazhahand/themes/Ryazha_Neon_Spectrum.ini
+61942ced 2790 config/ryazhahand/themes/Ryazha_Neon_Spectrum.ini
+9d5d1031 894 config/ryazhahand/themes/Ryazha_Obsidian_Glass.ini
+77b5a4fa 2086 config/ryazhahand/themes/Ryazha_Obsidian_Glass.ini
+6256f9f4 1598 config/ryazhahand/themes/Ryazha_purpule_bionic.ini
+efeefe26 2790 config/ryazhahand/themes/Ryazha_purpule_bionic.ini
+70738529 726 config/ryazhahand/themes/Ryazha_Quantum_Foam.ini
+ce85cbfa 1918 config/ryazhahand/themes/Ryazha_Quantum_Foam.ini
+ba7b9acf 1012 config/ryazhahand/themes/Ryazha_Retro_80x.ini
+7399125b 2204 config/ryazhahand/themes/Ryazha_Retro_80x.ini
+263abd91 18 config/ryazhenka/packages.ini
+88369682 647 config/RyazhenkaTop/curves.ini
+56d98502 913 config/RyazhTune/blacklist.ini
+4304e859 268 config/RyazhTune/config.ini
+afefa4de 460 config/RyazhTune/config.ini
+5611cf52 165 config/sphaira/config.ini
+f09e604e 177 config/sphaira/config.ini
+c1772ec3 193 config/sphaira/config.ini
+273bc9ab 69 config/sphaira/playlog.ini
+b34c4d5e 73 config/sphaira/playlog.ini
+b61ca522 1546 config/status-monitor/config.ini
+c3bec1af 1629 config/status-monitor/config.ini
+ef83daff 1631 config/status-monitor/config.ini
+94ae1686 1782 config/status-monitor/config.ini
+8b4ffa2d 1787 config/status-monitor/config.ini
+9e9d14bd 5751 config/status-monitor/config.ini
+f93e04a1 6163 config/status-monitor/config.ini
+6476e8b3 6415 config/status-monitor/config.ini
+9e888549 1735 config/status-monitor/theme.ini
+1dc78a6f 55 config/sys-clk/config.ini
+666f85cd 73 config/sys-clk/config.ini
+d764d71b 74 config/sys-clk/config.ini
+c8453315 88 config/sys-clk/config.ini
+9e888549 1735 config/sys-clk/theme.ini
+6fd47741 24117 config/sys-con/config.ini
+7c47c67c 26425 config/sys-con/config.ini
+b48ad7ee 26443 config/sys-con/config.ini
+b94ec29d 26780 config/sys-con/config.ini
+88bbef14 30337 config/sys-con/config.ini
+07283ca7 33019 config/sys-con/config.ini
+1a045221 205 config/sys-dock/config.ini
+37e140ee 669 config/sys-dock/log.ini
+a50b0349 580 config/sys-patch/config.ini
+9bf2fc2f 619 config/sys-patch/config.ini
+4f513a33 904 config/sys-patch/config.ini
+38b7d4b8 678 config/sys-patch/log.ini
+9b0f5be4 1337 config/sys-patch/log.ini
+56d98502 913 config/sys-tune/blacklist.ini
+b9d00611 413 config/sys-tune/config.ini
+24640b1b 120 config/tesla/config.ini
+b896ab74 121 config/tesla/config.ini
+6e43c37d 122 config/tesla/config.ini
+cb17f7c4 388 config/ultrahand/config.ini
+7ac5d332 311 config/ultrahand/overlays.ini
+b310153d 316 config/ultrahand/overlays.ini
+9032e026 47 config/ultrahand/packages.ini
+c956864e 57 config/ultrahand/packages.ini
+6918c876 1662 config/ultrahand/theme.ini
+5ea402a8 1922 config/ultrahand/themes/5IFIR.ini
+309e36c5 646 config/ultrahand/themes/classic.ini
+6918c876 1662 config/ultrahand/themes/Ryazha_Amber_mode.ini
+e845d9e4 1598 config/ultrahand/themes/Ryazha_Blue_Gradient.ini
+b55a67d5 897 config/ultrahand/themes/Ryazha_Cyber_Forest.ini
+73c03401 1856 config/ultrahand/themes/Ryazha_Cyberpunk.ini
+6aecf694 1598 config/ultrahand/themes/Ryazha_Dark_Elegance.ini
+931bf543 1817 config/ultrahand/themes/Ryazha_defolt_green.ini
+370d49da 713 config/ultrahand/themes/Ryazha_Galactic_Core.ini
+76010755 675 config/ultrahand/themes/Ryazha_Holographic_UI.ini
+da5b7b1e 1598 config/ultrahand/themes/Ryazha_Kvas1ck_popyor.ini
+ad2c2800 697 config/ultrahand/themes/Ryazha_Molten_Lava.ini
+377944f4 638 config/ultrahand/themes/Ryazha_Neon_Samurai.ini
+56979f03 1598 config/ultrahand/themes/Ryazha_Neon_Spectrum.ini
+9d5d1031 894 config/ultrahand/themes/Ryazha_Obsidian_Glass.ini
+6256f9f4 1598 config/ultrahand/themes/Ryazha_purpule_bionic.ini
+70738529 726 config/ultrahand/themes/Ryazha_Quantum_Foam.ini
+ba7b9acf 1012 config/ultrahand/themes/Ryazha_Retro_80x.ini
+0c742a2d 1922 config/ultrahand/themes/Ultra Paw.ini
+b245459d 1918 config/ultrahand/themes/ultra.ini
+97f87737 299 exosphere.ini
+5fbfdce6 2162 exosphere.ini
+ab27d146 2180 exosphere.ini
+56300388 2212 exosphere.ini
+7f63f3f3 72 switch/.packages/config.ini
+39f118fa 48 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+577d03bb 48 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+8a653539 48 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+adc0e46a 139 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+f83fe3af 139 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+01c92c8c 629 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+2f9865b6 649 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+25e530db 695 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+994cf627 1809 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+e7808de7 1809 switch/.packages/Ryazhenkabestcfw Tuner/config.ini
+c445e367 360 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fan Control/config.ini
+88369682 647 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/config.ini
+77909c9e 713 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/config.ini
+0062e3ea 58 switch/.packages/Ryazhenkabestcfw Tuner/Data/Online/config.ini
+50b88de7 159 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+8b1e9801 195 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+3f70b467 498 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+a0b92b29 44 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+9ced9696 129 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+01e3835b 1868 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+33ddfedb 1892 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+d0a20492 2523 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+136a7f57 2551 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+af1f077c 2555 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+90ca1505 179 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/config.ini
+3d598791 278 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+0c29e2f9 279 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+ea1e7391 314 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+9824dc71 477 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+c037a98f 6711 switch/DBI/dbi.config
+b0645ac4 6809 switch/DBI/dbi.config
+7f2cf40b 6942 switch/DBI/dbi.config
+81b0d49d 6946 switch/DBI/dbi.config
+c3cd1f5f 6947 switch/DBI/dbi.config
+921b9820 6950 switch/DBI/dbi.config
+f2479829 7472 switch/DBI/dbi.config
+304b6e8a 8024 switch/DBI/dbi.config
+98e82e20 10840 switch/DBI/dbi.config
+a15e9ed7 155 switch/DBI/dbi.locations
+12c0d407 161 switch/DBI/dbi.locations
+00f4ef6e 167 switch/DBI/dbi.locations
+9a28df9a 167 switch/DBI/dbi.locations
+3a455c17 178 switch/DBI/dbi.locations
+8209139e 228 switch/DBI/dbi.locations

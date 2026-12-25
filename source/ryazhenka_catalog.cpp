@@ -3,9 +3,10 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
-#include <curl/curl.h>
 
 #include "constants.hpp"
+#include "download.hpp"
+#include "ryazhenka_later.hpp"
 #include "ryazhenka_logger.hpp"
 
 namespace ryazhenka::catalog {
@@ -16,7 +17,7 @@ constexpr const char kCache[] = "/config/aio-switch-updater/nx-links.json";
 constexpr const char kVersion[] = "/config/aio-switch-updater/.nx-links.ver";
 constexpr const char kFirmware[] = "/config/aio-switch-updater/firmware-list.json";
 constexpr std::size_t kLimit = 1024*1024;
-MetadataRequest refresh;
+Later<bool> refresh;
 bool pending = false;
 bool started = false;
 std::uint64_t minRevision = 1;
@@ -84,64 +85,20 @@ bool currentVersion()
     const auto now=decltype(last)::clock::now();
     return now>=last && now-last<std::chrono::hours(72);
 }
+
+// In a thread of its own: true — a newer catalogue is on the card.
+bool renew(std::uint64_t least)
+{
+    Json data;
+    if (download::getRequest(NXLINKS_URL,data)!=200 || !validCatalog(data) || data["_revision"]<least) {
+        log::warn("catalog: kept local catalogue after failed, outdated or malformed response");
+        return false;
+    }
+    if (replaceFile(kCache,data.dump()) && replaceFile(kVersion,APP_VERSION)) return true;
+    log::warn("catalog: could not save catalogue or version");
+    return false;
+}
 } // namespace
-
-struct MetadataRequest::Impl {
-    CURLM* multi = curl_multi_init();
-    CURL* easy = curl_easy_init();
-    std::string body;
-    ~Impl() {
-        if (multi && easy) curl_multi_remove_handle(multi,easy);
-        if (easy) curl_easy_cleanup(easy);
-        if (multi) curl_multi_cleanup(multi);
-    }
-};
-
-MetadataRequest::MetadataRequest() = default;
-MetadataRequest::~MetadataRequest() = default;
-void MetadataRequest::cancel() { request.reset(); }
-
-void MetadataRequest::start(const std::string& url)
-{
-    request = std::make_unique<Impl>();
-    auto* h = request->easy;
-    if (!h || !request->multi) { cancel(); return; }
-    curl_easy_setopt(h,CURLOPT_URL,url.c_str());
-    curl_easy_setopt(h,CURLOPT_USERAGENT,"Ryazhenka-Updater/" APP_VERSION);
-    curl_easy_setopt(h,CURLOPT_CONNECTTIMEOUT,5L);
-    curl_easy_setopt(h,CURLOPT_TIMEOUT,15L);
-    curl_easy_setopt(h,CURLOPT_FOLLOWLOCATION,1L);
-    curl_easy_setopt(h,CURLOPT_MAXREDIRS,3L);
-#if LIBCURL_VERSION_NUM >= 0x075500
-    curl_easy_setopt(h,CURLOPT_REDIR_PROTOCOLS_STR,"https");
-#else
-    curl_easy_setopt(h,CURLOPT_REDIR_PROTOCOLS,static_cast<long>(CURLPROTO_HTTPS));
-#endif
-    curl_easy_setopt(h,CURLOPT_SSL_VERIFYPEER,0L);
-    curl_easy_setopt(h,CURLOPT_WRITEFUNCTION,&append);
-    curl_easy_setopt(h,CURLOPT_WRITEDATA,&request->body);
-    if (curl_multi_add_handle(request->multi,h)!=CURLM_OK) cancel();
-}
-
-bool MetadataRequest::poll(Json& result)
-{
-    result = Json{};
-    if (!request) return true;
-    int running=0;
-    if (curl_multi_perform(request->multi,&running)==CURLM_OK) {
-        if (running) return false;
-        int pendingMessages=0;
-        const auto* msg=curl_multi_info_read(request->multi,&pendingMessages);
-        long http=0;
-        curl_easy_getinfo(request->easy,CURLINFO_RESPONSE_CODE,&http);
-        if (msg && msg->msg==CURLMSG_DONE && msg->data.result==CURLE_OK && http==200)
-            result = Json::parse(request->body,nullptr,false);
-        else
-            log::warn("catalog: metadata unavailable, HTTP "+std::to_string(http));
-    }
-    cancel();
-    return true;
-}
 
 Json loadNxLinks()
 {
@@ -162,37 +119,25 @@ Json loadNxLinks()
 void pollRefresh()
 {
     if (!pending) return;
-    if (!started) { refresh.start(NXLINKS_URL); started=true; }
-    Json data;
-    if (!refresh.poll(data)) return;
-    pending=false;
-    if (!validCatalog(data) || data["_revision"]<minRevision) {
-        log::warn("catalog: kept local catalogue after failed, outdated or malformed response");
-        return;
-    }
-    if (!replaceFile(kCache,data.dump()) || !replaceFile(kVersion,APP_VERSION))
-        log::warn("catalog: could not save catalogue or version");
+    pending = false;
+    started = true;
+    refresh.start([least = minRevision] { return renew(least); });
 }
 
 void signalShutdown()
 {
-    pending=false;
-    refresh.cancel();
+    pending = false;
+    refresh.stop();
 }
 
-Links cachedReleases()
+Json releaseData(const Json& data)
 {
-    auto links = releaseLinks(readJson(kFirmware),kReleaseRepo);
-    if (links.empty()) links = releaseLinks(readJson(std::string(kFirmware)+".bak"),kReleaseRepo);
-    return links;
-}
-
-Links processReleases(const Json& data)
-{
-    auto links = releaseLinks(data,kReleaseRepo);
-    if (!links.empty() && !replaceFile(kFirmware,data.dump()))
-        log::warn("catalog: could not cache release metadata");
-    return links;
+    if (!releaseLinks(data,kReleaseRepo).empty()) {
+        if (!replaceFile(kFirmware,data.dump())) log::warn("catalog: could not cache release metadata");
+        return data;
+    }
+    auto old = readJson(kFirmware);
+    return releaseLinks(old,kReleaseRepo).empty() ? readJson(std::string(kFirmware)+".bak") : old;
 }
 
 } // namespace ryazhenka::catalog

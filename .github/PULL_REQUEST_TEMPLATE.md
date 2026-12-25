@@ -6,13 +6,12 @@
 
 ## Чек-лист
 
-- [ ] `bash scripts/ryazhenka/apply-patches.sh --check` — все патчи applicable
-- [ ] `python3 scripts/ryazhenka/check_i18n.py` — keysets EN/RU parity не нарушены
-- [ ] Если правил апстримный файл — патч в `scripts/ryazhenka/patches/` регенерирован через `git diff`
+- [ ] Программа собирается (`make`)
+- [ ] Проверки из `tests/` проходят (как запустить — в `docs/build.md`)
+- [ ] Новые строки интерфейса переведены на все шесть языков
 - [ ] `CHANGELOG.md` обновлён (если изменение видимо пользователю)
-- [ ] Если новый Tools/About ListItem — добавлены i18n-ключи в `en-US` и `ru`
-- [ ] CI build green (https://github.com/Dimasick-git/AIO-Switch-Updater/actions)
+- [ ] Проверено на консоли — или написано, что не проверялось
 
 ## Снимки экрана / выводы
 
-<!-- Если UI-правка или CLI-вывод — прикрепите. -->
+<!-- Если менялся вид — прикрепите снимок. -->

@@ -16,19 +16,16 @@ include $(DEVKITPRO)/libnx/switch_rules
 # DATA is a list of directories containing data files
 # INCLUDES is a list of directories containing header files
 BUILD		:=	build
-SOURCES		:=	source
+SOURCES		:=	source source/ryz
 RESOURCES	:=	resources
 DATA		:=	data
-INCLUDES	:=	include /lib/borealis/library/include/borealis/extern/nlohmann
+INCLUDES	:=	include source/ryz
 APP_TITLE	:=	Ryazhenka Updater
 APP_AUTHOR	:=	Dimasick-git
-APP_VERSION :=	1.25.2
+APP_VERSION :=	1.26.0
 TARGET		:=	ryazhenka-updater
 
 ROMFS				:=	resources
-BOREALIS_PATH		:=	lib/borealis
-BOREALIS_RESOURCES	:=	romfs:/
-#APP_RESOURCES		:=	romfs:/
 
 #---------------------------------------------------------------------------------
 # version control constants
@@ -45,7 +42,6 @@ CFLAGS	:=	-g -Wall -O2 -ffunction-sections \
 			$(ARCH) $(DEFINES)
 
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ \
-			-DBOREALIS_RESOURCES="\"$(BOREALIS_RESOURCES)\"" \
 			-DAPP_VERSION="\"$(APP_VERSION)\"" \
 			-DAPP_TITLE="\"$(APP_TITLE)\"" -DAPP_TITLE_LOWER="\"$(TARGET)\""
 
@@ -55,19 +51,13 @@ CXXFLAGS	:= $(CFLAGS) $(LOCAL_CXXFLAGS) -std=gnu++23 -fexceptions -Wno-reorder
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS	:= -lm -lcurl -lnx -lz -lminizip -lmbedtls -lmbedx509 -lmbedcrypto -lstdc++fs
+LIBS	:= -ldeko3d -lcurl -lminizip -lz -lmbedtls -lmbedx509 -lmbedcrypto -lnx -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
 # include and lib
 #---------------------------------------------------------------------------------
 LIBDIRS	:= $(PORTLIBS) $(LIBNX)
-
-include $(TOPDIR)/$(BOREALIS_PATH)/library/borealis.mk
-DKVG := lib/nanovg-dk
-SOURCES += $(DKVG)/source $(DKVG)/source/framework
-INCLUDES += $(DKVG)/include
-LIBS := -ldeko3d $(filter-out -lglfw3 -lEGL -lglad -lglapi -ldrm_nouveau,$(LIBS))
 
 #---------------------------------------------------------------------------------
 # no real need to edit anything past this point unless you need to add additional
@@ -161,28 +151,19 @@ endif
 #---------------------------------------------------------------------------------
 all: $(BUILD)
 
-DKSH := $(patsubst $(DKVG)/shaders/%.glsl,$(ROMFS)/shaders/%.dksh,$(wildcard $(DKVG)/shaders/*.glsl))
-$(ROMFS)/shaders/%.dksh: $(DKVG)/shaders/%.glsl
+SHADERS	:=	source/ryz/shaders
+DKSH	:=	$(patsubst $(SHADERS)/%.glsl,$(ROMFS)/shaders/%.dksh,$(wildcard $(SHADERS)/*.glsl))
+$(ROMFS)/shaders/%.dksh: $(SHADERS)/%.glsl
 	@mkdir -p $(dir $@)
 	@uam -s $(if $(filter %_vsh,$*),vert,frag) -o $@ $<
 
 $(ROMFS): $(DKSH)
 	@[ -d $@ ] || mkdir -p $@
-	@cp -p $(CURDIR)/nx-links/nx-links.json $(CURDIR)/$(ROMFS)/nx-links.json
-	@cp -rf $(CURDIR)/$(ROMFS)/i18n/zh-CN/. $(CURDIR)/$(ROMFS)/i18n/zh-Hans/
-	@cp -rf $(CURDIR)/$(ROMFS)/i18n/zh-TW/. $(CURDIR)/$(ROMFS)/i18n/zh-Hant/
+	@cp -p $(CURDIR)/nx-links/nx-links.json $(CURDIR)/nx-links/jc_profiles.json $(CURDIR)/nx-links/pc_profiles.json $(CURDIR)/$(ROMFS)/
 	@$(MAKE) -C $(CURDIR)/TegraExplorer -f $(CURDIR)/scripts/ryazhenka/tegraexplorer.override.mk output/TegraExplorer.bin
 	@cp $(CURDIR)/TegraExplorer/output/TegraExplorer.bin $(CURDIR)/$(ROMFS)/aio_rcm.bin
-# @$(MAKE) -C $(CURDIR)/aiosu-forwarder -f $(CURDIR)/aiosu-forwarder/Makefile
-	@cp $(CURDIR)/aiosu-forwarder/aiosu-forwarder.nro $(CURDIR)/$(ROMFS)/aiosu-forwarder.nro
 
-BRLS_UPDATER := application.cpp label.cpp list.cpp sidebar.cpp
-$(BUILD)/%.cpp: $(BOREALIS_PATH)/library/lib/%.cpp scripts/ryazhenka/switch-%.patch
-	@mkdir -p $(BUILD)
-	@tr -d '\r' < $< > $@
-	@tr -d '\r' < scripts/ryazhenka/switch-$*.patch | git apply --no-index -p0 --directory=$(BUILD) --whitespace=nowarn - || { rm -f $@; exit 1; }
-
-$(BUILD): $(ROMFS) $(addprefix $(BUILD)/,$(BRLS_UPDATER))
+$(BUILD): $(ROMFS)
 	@[ -d $@ ] || mkdir -p $@
 	@MSYS2_ARG_CONV_EXCL="-D;$(MSYS2_ARG_CONV_EXCL)" $(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -191,7 +172,6 @@ clean:
 	@echo clean ...
 ifeq ($(strip $(APP_JSON)),)
 	@rm -fr $(BUILD) $(notdir $(CURDIR))*.nro $(notdir $(CURDIR))*.nacp $(notdir $(CURDIR))*.elf
-# @rm -fr $(CURDIR)/aiosu-forwarder/build $(CURDIR)/aiosu-forwarder/*.nro $(CURDIR)/aiosu-forwarder/*.nacp $(CURDIR)/aiosu-forwarder/*.elf
 else
 	@rm -fr $(BUILD) $(TARGET).nsp $(TARGET).nso $(TARGET).npdm $(TARGET).elf
 endif

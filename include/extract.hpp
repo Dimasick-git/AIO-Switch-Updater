@@ -10,31 +10,39 @@
 #include "constants.hpp"
 
 namespace extract {
-    static constexpr u32 MaxTitleCount = 64000;
-    typedef struct Title
+
+    struct Options
     {
+        std::string root = ROOT_PATH;    ///< where to, ends with a slash
+        /// Names the archive of an installation over the card. Until it ends interrupted() is true, and the same archive goes on
+        /// with the decisions made before anything was written.
         std::string id;
-        std::string name;
-        bool operator==(const Title& x) const
-        {
-            return id == x.id;
-        }
+        bool keep = true;                ///< what the user has set up stays (ryazhenka_settings.hpp)
+    };
 
-        bool operator<(const Title& x) const
-        {
-            return id < x.id;
-        }
-    } Title;
+    struct Report
+    {
+        unsigned settings = 0, modules = 0;    ///< left as they were: settings of the user, modules switched off
+        std::vector<std::string> busy;         ///< in use, could not be replaced
+    };
 
-    bool extract(
-        const std::string& filename, const std::string& workingPath = ROOT_PATH, bool preserveInis = false, std::function<void()> func = []() { return; });
-    std::vector<std::string> getInstalledTitlesNs();
-    std::vector<std::string> excludeTitles(const std::string& path, const std::vector<std::string>& listedTitles);
-    void writeTitlesToFile(const std::set<std::string>& titles, const std::string& path);
-    void extractCheats(const std::string& archivePath, const std::vector<std::string>& titles, CFW cfw, const std::string& version, bool extractAll = false);
-    void extractAllCheats(const std::string& archivePath, CFW cfw, const std::string& version);
-    void removeCheats();
-    void removeOrphanedCheats();
-    bool removeCheatsDirectory(const std::string& entry);
-    bool isBID(const std::string& bid);
+    /// Unpacks an archive over the card. The status in ProgressEvent: 200, 406 — not an archive or a broken one, 507 — no room,
+    /// 500 — the card does not take the files.
+    bool extract(const std::string& archive, const Options& how = {}, Report* report = nullptr);
+    /// An installation over the card began and never came to its end (a power cut, a crash).
+    bool interrupted();
+
+    /// The program itself: the new .nro takes the place of the old one only when it is complete.
+    bool updateApplication(const std::string& archive);
+
+    /// The names of all files of an archive, in lower case. False — it cannot be read.
+    bool list(const std::string& archive, std::set<std::string>& files);
+    /// One small text file of an archive; empty when there is none.
+    std::string read(const std::string& archive, const std::string& name, size_t limit = 4 << 20);
+
+    /// Codes out of a database: …/<title>/cheats/<build>.txt of the wanted games go to `contents`. How many files, -1 — see the status.
+    int extractCheats(const std::string& archive, const std::string& contents, const std::function<bool(u64)>& wanted);
+    /// 16 hex digits: a title or a build. 0 — it is not one.
+    u64 parseId(const std::string& name);
+
 }  // namespace extract

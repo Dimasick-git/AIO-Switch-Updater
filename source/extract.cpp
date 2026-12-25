@@ -1,486 +1,334 @@
 #include "extract.hpp"
-#include "ryazhenka_kip.hpp"
 
-#include <dirent.h>
 #include <minizip/unzip.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
-#include <iterator>
-#include <ranges>
-#include <set>
-#include <sstream>
-#include <string>
-#include <thread>
-#include <vector>
 
-#include "current_cfw.hpp"
-#include "download.hpp"
 #include "fs.hpp"
-#include "main_frame.hpp"
 #include "progress_event.hpp"
+#include "ryazhenka_kip.hpp"
+#include "ryazhenka_logger.hpp"
+#include "ryazhenka_settings.hpp"
+#include "ryazhenka_staged.hpp"
+#include "ryazhenka_update.hpp"
 #include "utils.hpp"
-
-namespace i18n = brls::i18n;
-using namespace i18n::literals;
-
-constexpr size_t WRITE_BUFFER_SIZE = 0x10000;
 
 namespace extract {
 
     namespace {
-        bool caselessCompare(const std::string& a, const std::string& b)
+        using upd::clean::Low;
+        using upd::clean::Under;
+
+        constexpr const char STAGED[] = ".aio";        // finished by the helper while the system is down
+        constexpr const char FRESH[] = ".aio-new";
+        constexpr u64 MARGIN = 16 << 20;
+
+        struct Zip
         {
-            return strcasecmp(a.c_str(), b.c_str()) == 0;
-        }
+            unzFile f;
+            explicit Zip(const std::string& path) : f(unzOpen(path.c_str())) {}
+            ~Zip() { if (f) unzClose(f); }
+            Zip(const Zip&) = delete;
+            Zip& operator=(const Zip&) = delete;
 
-        bool getUncompressedSize(const std::string& archivePath, s64& size)
-        {
-            size = 0;
-            unzFile zfile = unzOpen(archivePath.c_str());
-            if (zfile == nullptr)
-                return false;
-
-            unz_global_info gi;
-            if (unzGetGlobalInfo(zfile, &gi) != UNZ_OK) {
-                unzClose(zfile);
-                return false;
-            }
-
-            for (uLong i = 0; i < gi.number_entry; ++i) {
-                unz_file_info fi;
-                if (unzGetCurrentFileInfo(zfile, &fi, NULL, 0, NULL, 0, NULL, 0) != UNZ_OK) {
-                    unzClose(zfile);
-                    return false;
-                }
-                size += static_cast<s64>(fi.uncompressed_size);
-                if (i + 1 < gi.number_entry && unzGoToNextFile(zfile) != UNZ_OK) {
-                    unzClose(zfile);
-                    return false;
-                }
-            }
-            unzClose(zfile);
-            return true;
-        }
-
-        bool ensureAvailableStorage(const std::string& archivePath)
-        {
-            s64 uncompressedSize = 0;
-            if (!getUncompressedSize(archivePath, uncompressedSize)) {
-                brls::Logger::error("Cannot inspect archive {} before extraction", archivePath);
-                return false;
-            }
-
-            s64 archiveSize = 0;
-            try {
-                archiveSize = static_cast<s64>(std::filesystem::file_size(archivePath));
-            }
-            catch (const std::filesystem::filesystem_error&) {
-                brls::Logger::error("Cannot get archive size for {}", archivePath);
-                return false;
-            }
-
-            s64 freeStorage = 0;
-            if (R_FAILED(fs::getFreeStorageSD(freeStorage))) {
-                brls::Logger::error("Cannot query free space on SD card");
-                return false;
-            }
-
-            // The archive remains on the SD card while its payload is written.
-            constexpr s64 safetyMargin = 4 * 1024 * 1024;
-            const s64 requiredStorage = uncompressedSize + archiveSize + safetyMargin;
-            brls::Logger::info("Archive {} requires {} bytes (payload {}, archive {}, margin {}). Available: {}",
-                archivePath, requiredStorage, uncompressedSize, archiveSize, safetyMargin, freeStorage);
-            return freeStorage >= requiredStorage;
-        }
-
-        bool extractEntry(const std::string& filename, unzFile& zfile)
-        {
-            if (filename.empty())
-                return false;
-            if (filename.back() == '/') {
-                fs::createTree(filename);
-                return true;
-            }
-
-            // ZIP writers are not required to list every parent directory.
-            fs::createTree(filename);
-            void* buf = malloc(WRITE_BUFFER_SIZE);
-            if (buf == nullptr) {
-                brls::Logger::error("Out of memory while extracting {}", filename);
-                return false;
-            }
-
-            FILE* outfile = fopen(filename.c_str(), "wb");
-            if (outfile == nullptr) {
-                brls::Logger::error("Cannot open {} for writing", filename);
-                free(buf);
-                return false;
-            }
-
-            bool success = true;
-            for (;;) {
-                const int readSize = unzReadCurrentFile(zfile, buf, WRITE_BUFFER_SIZE);
-                if (readSize == 0)
-                    break;
-                if (readSize < 0 || fwrite(buf, 1, static_cast<size_t>(readSize), outfile) != static_cast<size_t>(readSize)) {
-                    brls::Logger::error("Write or ZIP read failed for {}", filename);
-                    success = false;
-                    break;
+            /// Every entry in turn; false — the archive is broken or `each` has given up.
+            bool forEach(const std::function<bool(const std::string&, const unz_file_info&)>& each)
+            {
+                if (!f || unzGoToFirstFile(f) != UNZ_OK) return false;
+                for (;;) {
+                    char name[0x301] = "";
+                    unz_file_info info{};
+                    if (unzGetCurrentFileInfo(f, &info, name, sizeof name, nullptr, 0, nullptr, 0) != UNZ_OK || info.size_filename >= sizeof name ||
+                        !ryazhenka::update::validEntry(std::string_view(name, info.size_filename)) || !each(name, info)) return false;
+                    const int next = unzGoToNextFile(f);
+                    if (next == UNZ_END_OF_LIST_OF_FILE) return true;
+                    if (next != UNZ_OK) return false;
                 }
             }
 
-            free(buf);
-            if (fclose(outfile) != 0) {
-                brls::Logger::error("Cannot finish writing {}", filename);
-                success = false;
+            /// The whole file in memory; empty — there is none, it is larger than the limit or broken.
+            std::vector<unsigned char> read(const std::string& name, size_t limit)
+            {
+                unz_file_info info{};
+                if (!f || unzLocateFile(f, name.c_str(), 2) != UNZ_OK || unzGetCurrentFileInfo(f, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK ||
+                    !info.uncompressed_size || info.uncompressed_size > limit || unzOpenCurrentFile(f) != UNZ_OK) return {};
+                std::vector<unsigned char> data(info.uncompressed_size);
+                size_t at = 0;
+                while (at < data.size()) {
+                    const int n = unzReadCurrentFile(f, data.data() + at, data.size() - at);
+                    if (n <= 0) break;
+                    at += n;
+                }
+                return unzCloseCurrentFile(f) == UNZ_OK && at == data.size() ? data : std::vector<unsigned char>{};
             }
-            return success;
+        };
+
+        enum class Put { Done, Bad, Full, Busy, Stopped };
+
+        long statusOf(Put p) { return p == Put::Bad ? 406 : p == Put::Full ? 507 : p == Put::Busy ? 500 : p == Put::Stopped ? 499 : 200; }
+
+        bool roomFor(u64 bytes)
+        {
+            s64 free = 0;
+            return R_SUCCEEDED(fs::getFreeStorageSD(free)) && free > 0 && static_cast<u64>(free) >= bytes + MARGIN;
+        }
+
+        /// The entry the archive stands at.
+        Put write(unzFile zip, const std::string& path, std::vector<char>& buf, const std::function<void(size_t)>& wrote)
+        {
+            fs::createTree(path);    // an archive need not list the folders
+            FILE* out = std::fopen(path.c_str(), "wb");
+            if (!out) {
+                ryazhenka::log::error("unpack: cannot open " + path + ", errno " + std::to_string(errno));
+                return Put::Busy;
+            }
+            Put result = unzOpenCurrentFile(zip) == UNZ_OK ? Put::Done : Put::Bad;
+            for (int n = 1; result == Put::Done;) {
+                if (ProgressEvent::instance().getInterupt()) { result = Put::Stopped; break; }
+                n = unzReadCurrentFile(zip, buf.data(), buf.size());
+                if (n < 0) result = Put::Bad;
+                if (n <= 0) break;
+                if (std::fwrite(buf.data(), 1, n, out) != static_cast<size_t>(n)) result = Put::Full;
+                else wrote(n);
+            }
+            // The checksum of the entry is compared when it is closed.
+            if (unzCloseCurrentFile(zip) != UNZ_OK && result == Put::Done) result = Put::Bad;
+            if (std::fclose(out) != 0 && result == Put::Done) result = Put::Full;
+            if (result == Put::Full && roomFor(0)) result = Put::Busy;    // there is room: the card itself refuses
+            if (result != Put::Done && result != Put::Stopped) ryazhenka::log::error("unpack: " + path + " — " + std::to_string(statusOf(result)));
+            return result;
+        }
+
+        /// Half of such a file would leave the console without a start: it is written beside and takes the place in one move.
+        bool vital(const std::string& low)
+        {
+            return low.find('/') == std::string::npos || Under(low, "bootloader/") || (Under(low, "atmosphere/") && !Under(low, "atmosphere/contents/"));
+        }
+
+        bool equal(const std::string& a, const std::string& b)
+        {
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(a, ec);
+            return !ec && size == std::filesystem::file_size(b, ec) && !ec && ryazhenka::leftovers::crcOf(a) == ryazhenka::leftovers::crcOf(b);
+        }
+
+        /// The Loader on the card is the one of the archive, only tuned by the user: it stays, together with its profile.
+        bool keepConfiguredLoader(Zip& zip, const std::set<std::string>& files)
+        {
+            constexpr const char DIR[] = "/config/ryazha-clk/kip/";
+            constexpr size_t LIMIT = 2 << 20, TABLE = 13392;
+            std::error_code ec;
+            for (auto name : {"parked.bin", "restore.flag"})
+                if (std::filesystem::exists(std::string(DIR) + name, ec) || ec) return false;
+            if (!files.count("config/ryazha-clk/kip/restore.flag")) return false;
+            auto bytes = [](const std::string& path, size_t limit) {
+                const std::string s = ryazhenka::leftovers::readSome(path, limit + 1);
+                return s.size() > limit ? ryazhenka::kip::Bytes{} : ryazhenka::kip::Bytes(s.begin(), s.end());
+            };
+            const auto fresh = zip.read("atmosphere/kips/rcu.kip", LIMIT);
+            return !fresh.empty() && ryazhenka::kip::sameLoader(bytes("/atmosphere/kips/rcu.kip", LIMIT), fresh, bytes(std::string(DIR) + "current.bin", TABLE), bytes(std::string(DIR) + "factory.bin", TABLE));
+        }
+
+        /// What must not be written. The decisions are kept on the card until the end: after a break half of the files are new
+        /// already, and one could not tell any more what the user had.
+        ryazhenka::settings::Kept decide(const Options& how, const std::set<std::string>& files, const ryazhenka::settings::Versions& shipped, bool& marked)
+        {
+            marked = true;
+            namespace st = ryazhenka::settings;
+            const std::string id = how.id + (how.keep ? "" : " *");
+            std::ifstream before(INSTALLING_PATH);
+            std::string line;
+            st::Kept kept;
+            if (before && std::getline(before, line) && line == id) {
+                while (std::getline(before, line)) {
+                    if (line.empty()) continue;
+                    kept.names.insert(line);
+                    if (line.ends_with("/flags/boot2.flag")) ++kept.modules;
+                    else if (!Under(line, "config/ryazhahand/flags/")) ++kept.files;
+                }
+                ryazhenka::log::info("unpack: going on with " + id);
+                return kept;
+            }
+            if (how.keep) kept = st::plan(ROOT_PATH, files, shipped);
+            if (before.is_open() && !files.count("atmosphere/package3")) {
+                marked = false;    // the firmware is still half installed, a small archive does not change that
+                return kept;
+            }
+            before.close();
+            std::string text = id + "\n";
+            for (const auto& name : kept.names) text += name + "\n";
+            fs::createTree(INSTALLING_PATH);
+            fs::writeFile(INSTALLING_PATH, text);
+            return kept;
         }
     }  // namespace
 
-    static bool keepConfiguredLoader(unzFile zip)
+    bool interrupted()
     {
-        using namespace ryazhenka::kip;
-        constexpr auto dir = "/config/ryazha-clk/kip/";
         std::error_code ec;
-        for (auto name : {"parked.bin", "restore.flag"})
-            if (std::filesystem::exists(std::string(dir) + name, ec) || ec) return false;
+        return std::filesystem::exists(INSTALLING_PATH, ec);
+    }
 
-        auto read = [](const std::string& path, size_t limit) -> Bytes {
-            std::ifstream f(path, std::ios::binary | std::ios::ate);
-            if (!f || f.tellg() <= 0 || f.tellg() > std::streamoff(limit)) return {};
-            Bytes data(static_cast<size_t>(f.tellg()));
-            f.seekg(0);
-            if (!f.read(reinterpret_cast<char*>(data.data()), data.size())) return {};
-            return data;
-        };
+    bool list(const std::string& archive, std::set<std::string>& files)
+    {
+        files.clear();
+        Zip zip(archive);
+        return zip.forEach([&](const std::string& name, const unz_file_info&) {
+            if (name.back() != '/') files.insert(Low(name));
+            return true;
+        });
+    }
+
+    std::string read(const std::string& archive, const std::string& name, size_t limit)
+    {
+        const auto data = Zip(archive).read(name, limit);
+        return std::string(data.begin(), data.end());
+    }
+
+    bool extract(const std::string& archive, const Options& how, Report* report)
+    {
+        auto& progress = ProgressEvent::instance();
+        auto fail = [&](long code) { progress.setStatusCode(code); return false; };
+        Zip zip(archive);
+        std::set<std::string> files;
+        u64 bytes = 0;
+        if (!zip.forEach([&](const std::string& name, const unz_file_info& info) {
+                if (name.back() != '/') files.insert(Low(name));
+                bytes += info.uncompressed_size;
+                return true;
+            })) return fail(406);
+        if (!roomFor(bytes)) return fail(507);
+
+        const bool card = how.root == ROOT_PATH;
+        ryazhenka::settings::Versions shipped;    // the settings the releases have ever put on a card: known to the program and to the archive
+        ryazhenka::settings::Kept kept;
+        bool marked = false;
+        if (card && !how.id.empty()) {
+            ryazhenka::settings::read(ryazhenka::leftovers::readSome(ryazhenka::settings::kBundled, 1 << 20), shipped);
+            const auto own = zip.read(ryazhenka::settings::kList, 1 << 20);
+            ryazhenka::settings::read(std::string(own.begin(), own.end()), shipped);
+            kept = decide(how, files, shipped, marked);
+        }
+        if (card && keepConfiguredLoader(zip, files)) {
+            ryazhenka::log::info("unpack: the tuned Loader stays");
+            kept.names.insert({"atmosphere/kips/rcu.kip", "config/ryazha-clk/kip/restore.flag"});
+        }
+        // preserve.txt: the beginnings of paths that stay as they are once they are on the card. The list former packs have brought
+        // is not the user's: it would hold back new versions of files nobody has touched, and what was touched stays anyway.
+        std::vector<std::string> preserved;
+        if (card && !ryazhenka::settings::untouched(ROOT_PATH, FILES_IGNORE + 1, shipped))
+            for (const auto& line : fs::readLineByLine(FILES_IGNORE)) {
+                const std::string low = Low(line.front() == '/' ? line.substr(1) : line);
+                if (!low.empty()) preserved.push_back(low);
+            }
+        const std::string self = card ? Low(util::getAppPath().substr(1)) : "";    // it runs: replaced by its own update
+
+        progress.setTotalSteps(static_cast<int>(bytes >> 10) + 1);
+        progress.setStep(0);
+        std::vector<char> buf(512 << 10);
+        std::string hekate;
+        Report r;
+        r.settings = kept.files;
+        r.modules = kept.modules;
+        u64 done = 0;
+        long bad = 0;
+        const bool all = zip.forEach([&](const std::string& name, const unz_file_info& info) {
+            const std::string low = Low(name), path = how.root + name;
+            if (progress.getInterupt()) { bad = 499; return false; }
+            if (name.back() == '/') { fs::createTree(path); return true; }
+            std::error_code ec;
+            const u64 after = done + info.uncompressed_size;
+            const bool stays = low == self || kept.names.count(low) || (std::ranges::any_of(preserved, [&](const std::string& p) { return low.starts_with(p); }) && std::filesystem::exists(path, ec));
+            if (!stays) {
+                const bool staged = card && (low == "atmosphere/package3" || low == "atmosphere/stratosphere.romfs"), beside = !staged && card && vital(low);
+                const std::string to = path + (staged ? STAGED : beside ? FRESH : "");
+                Put p = write(zip.f, to, buf, [&](size_t n) { done += n; progress.setStep(static_cast<int>(done >> 10)); });
+                if (p == Put::Done && beside && !fs::replaceFile(to, path)) p = Put::Busy;
+                if (p != Put::Done && beside) std::filesystem::remove(to, ec);
+                if (p == Put::Busy && card && !staged && r.busy.size() < 10) r.busy.push_back(name);    // the old one stays, the rest goes on
+                else if (p != Put::Done) { bad = statusOf(p); return false; }
+                if (card && low.starts_with("hekate_ctcaer") && low.ends_with(".bin")) hekate = path;
+            }
+            done = after;
+            progress.setStep(static_cast<int>(done >> 10));
+            return true;
+        });
+        if (!all) return fail(bad ? bad : 406);
+
+        if (!hekate.empty()) {
+            // Hekate starts from update.bin; reboot_payload.bin follows only if it was Hekate as well.
+            std::error_code ec;
+            const bool both = !std::filesystem::exists(REBOOT_PAYLOAD_PATH, ec) || equal(REBOOT_PAYLOAD_PATH, UPDATE_BIN_PATH);
+            fs::createTree(UPDATE_BIN_PATH);
+            if (!fs::copyFile(hekate, UPDATE_BIN_PATH)) r.busy.push_back(UPDATE_BIN_PATH + 1);
+            if (both) { fs::createTree(REBOOT_PAYLOAD_PATH); fs::copyFile(hekate, REBOOT_PAYLOAD_PATH); }
+        }
+        // Which files wait for the restart and in place of what: without this nobody will put them there.
+        if (card && std::ranges::any_of(ryazhenka::staged::kFiles, [&](const char* f) { return files.count(f); }) && !ryazhenka::staged::note(how.root))
+            return fail(roomFor(0) ? 500 : 507);
+        if (marked) std::remove(INSTALLING_PATH);
+        progress.setStep(progress.getMax());
+        progress.setStatusCode(200);
+        if (report) *report = std::move(r);
+        return true;
+    }
+
+    bool updateApplication(const std::string& archive)
+    {
+        auto& progress = ProgressEvent::instance();
+        progress.setStatusCode(406);
+        Zip zip(archive);
+        const std::string dest = util::getAppPath(), staged = dest + FRESH;
         unz_file_info info{};
-        if (unzLocateFile(zip, "config/ryazha-clk/kip/restore.flag", 1) != UNZ_OK ||
-            unzGetCurrentFileInfo(zip, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK ||
-            info.uncompressed_size != 0 ||
-            unzLocateFile(zip, "atmosphere/kips/rcu.kip", 1) != UNZ_OK ||
-            unzGetCurrentFileInfo(zip, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK ||
-            !info.uncompressed_size || info.uncompressed_size > 2 * 1024 * 1024) return false;
-        Bytes incoming(info.uncompressed_size);
-        if (unzOpenCurrentFile(zip) != UNZ_OK) return false;
-        size_t off = 0;
-        while (off < incoming.size()) {
-            int n = unzReadCurrentFile(zip, incoming.data() + off, incoming.size() - off);
-            if (n <= 0) break;
-            off += n;
-        }
-        if (unzCloseCurrentFile(zip) != UNZ_OK || off != incoming.size()) return false;
-        return sameLoader(read("/atmosphere/kips/rcu.kip", incoming.size()), incoming,
-                          read(std::string(dir) + "current.bin", 13392),
-                          read(std::string(dir) + "factory.bin", 13392));
-    }
-
-    bool extract(const std::string& archivePath, const std::string& workingPath, bool preserveInis, std::function<void()> func)
-    {
-        if (!ensureAvailableStorage(archivePath)) {
-            brls::Logger::error("Insufficient storage or unreadable archive: {}", archivePath);
-            ProgressEvent::instance().setStatusCode(507);
+        if (!zip.f || unzLocateFile(zip.f, NRO_PATH + 1, 2) != UNZ_OK || unzGetCurrentFileInfo(zip.f, &info, nullptr, 0, nullptr, 0, nullptr, 0) != UNZ_OK || info.uncompressed_size > (64u << 20)) return false;
+        std::vector<char> buf(512 << 10);
+        u64 done = 0;
+        progress.setTotalSteps(static_cast<int>(info.uncompressed_size >> 10) + 1);
+        const Put p = write(zip.f, staged, buf, [&](size_t n) { done += n; progress.setStep(static_cast<int>(done >> 10)); });
+        if (p != Put::Done || progress.getInterupt() || !ryazhenka::update::installNro(staged, dest, info.uncompressed_size)) {
+            std::remove(staged.c_str());
+            if (p != Put::Done) progress.setStatusCode(statusOf(p));
             return false;
         }
-
-        unzFile zfile = unzOpen(archivePath.c_str());
-        if (zfile == nullptr) {
-            brls::Logger::error("Cannot open ZIP archive {}", archivePath);
-            ProgressEvent::instance().setStatusCode(406);
-            return false;
-        }
-        unz_global_info gi;
-        if (unzGetGlobalInfo(zfile, &gi) != UNZ_OK) {
-            brls::Logger::error("Cannot read ZIP directory from {}", archivePath);
-            unzClose(zfile);
-            ProgressEvent::instance().setStatusCode(406);
-            return false;
-        }
-
-        ProgressEvent::instance().setTotalSteps(gi.number_entry);
-        ProgressEvent::instance().setStep(0);
-
-        std::set<std::string> ignoreList = fs::readLineByLine(FILES_IGNORE);
-        std::string appPath = util::getAppPath();
-        const bool keepKip = workingPath == "/" && keepConfiguredLoader(zfile);
-        if (unzGoToFirstFile(zfile) != UNZ_OK) {
-            unzClose(zfile);
-            ProgressEvent::instance().setStatusCode(406);
-            return false;
-        }
-        if (keepKip) brls::Logger::info("Preserving identical Ryazha-clk loader and active profile");
-
-        for (uLong i = 0; i < gi.number_entry; ++i) {
-            char szFilename[0x301] = "";
-            if (unzOpenCurrentFile(zfile) != UNZ_OK || unzGetCurrentFileInfo(zfile, NULL, szFilename, sizeof(szFilename), NULL, 0, NULL, 0) != UNZ_OK) {
-                brls::Logger::error("Cannot read ZIP entry {} from {}", i, archivePath);
-                unzClose(zfile);
-                ProgressEvent::instance().setStatusCode(406);
-                return false;
-            }
-            std::string filename = workingPath + szFilename;
-
-            if (ProgressEvent::instance().getInterupt()) {
-                unzCloseCurrentFile(zfile);
-                break;
-            }
-            const bool kept = keepKip && (filename == "/atmosphere/kips/rcu.kip" ||
-                                          filename == "/config/ryazha-clk/kip/restore.flag");
-            if (!kept && appPath != filename) {
-                if ((preserveInis == true && filename.substr(filename.length() - 4) == ".ini") || std::find_if(ignoreList.begin(), ignoreList.end(), [&filename](std::string ignored) {
-                                                                                                                    u8 res = filename.find(ignored);
-                                                                                                                    return (res == 0 || res == 1); }) != ignoreList.end()) {
-                    if (!std::filesystem::exists(filename) && !extractEntry(filename, zfile)) {
-                        unzCloseCurrentFile(zfile);
-                        unzClose(zfile);
-                        ProgressEvent::instance().setStatusCode(507);
-                        return false;
-                    }
-                }
-                else {
-                    if ((filename == "/atmosphere/package3") || (filename == "/atmosphere/stratosphere.romfs")) {
-                        if (!extractEntry(filename + ".aio", zfile)) {
-                            unzCloseCurrentFile(zfile);
-                            unzClose(zfile);
-                            ProgressEvent::instance().setStatusCode(507);
-                            return false;
-                        }
-                    }
-                    else {
-                        if (!extractEntry(filename, zfile)) {
-                            unzCloseCurrentFile(zfile);
-                            unzClose(zfile);
-                            ProgressEvent::instance().setStatusCode(507);
-                            return false;
-                        }
-                        if (filename.substr(0, 14) == "/hekate_ctcaer") {
-                            fs::copyFile(filename, UPDATE_BIN_PATH);
-                            if (CurrentCfw::running_cfw == CFW::ams && util::showDialogBoxBlocking(fmt::format("menus/utils/set_hekate_reboot_payload"_i18n, UPDATE_BIN_PATH, REBOOT_PAYLOAD_PATH), "menus/common/yes"_i18n, "menus/common/no"_i18n) == 0) {
-                                fs::copyFile(UPDATE_BIN_PATH, REBOOT_PAYLOAD_PATH);
-                            }
-                        }
-                    }
-                }
-            }
-            ProgressEvent::instance().setStep(i);
-            unzCloseCurrentFile(zfile);
-            unzGoToNextFile(zfile);
-        }
-        unzClose(zfile);
-        ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
-        func();
+        progress.setStatusCode(200);
         return true;
     }
 
-    std::vector<std::string> getInstalledTitlesNs()
+    u64 parseId(const std::string& name)
     {
-        std::vector<std::string> titles;
-
-        NsApplicationRecord* records = new NsApplicationRecord[MaxTitleCount]();
-        NsApplicationControlData* controlData = NULL;
-
-        s32 recordCount = 0;
-        u64 controlSize = 0;
-
-        if (R_SUCCEEDED(nsListApplicationRecord(records, MaxTitleCount, 0, &recordCount))) {
-            for (s32 i = 0; i < recordCount; i++) {
-                controlSize = 0;
-                free(controlData);
-                controlData = (NsApplicationControlData*)malloc(sizeof(NsApplicationControlData));
-                if (controlData == NULL) {
-                    break;
-                }
-                else {
-                    memset(controlData, 0, sizeof(NsApplicationControlData));
-                }
-
-                if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, records[i].application_id, controlData, sizeof(NsApplicationControlData), &controlSize))) continue;
-
-                if (controlSize < sizeof(controlData->nacp)) {
-                    continue;
-                }
-
-                titles.push_back(util::formatApplicationId(records[i].application_id));
-            }
-            free(controlData);
-        }
-        delete[] records;
-        std::sort(titles.begin(), titles.end());
-        return titles;
+        if (name.size() != 16 || !std::ranges::all_of(name, [](unsigned char c) { return std::isxdigit(c); })) return 0;
+        return std::strtoull(name.c_str(), nullptr, 16);
     }
 
-    std::vector<std::string> excludeTitles(const std::string& path, const std::vector<std::string>& listedTitles)
+    int extractCheats(const std::string& archive, const std::string& contents, const std::function<bool(u64)>& wanted)
     {
-        std::vector<std::string> titles;
-        std::ifstream file(path);
-        std::string name;
-
-        if (file.is_open()) {
-            std::string line;
-            while (std::getline(file, line)) {
-                std::transform(line.begin(), line.end(), line.begin(), ::toupper);
-                for (size_t i = 0; i < listedTitles.size(); i++) {
-                    if (line == listedTitles[i]) {
-                        titles.push_back(line);
-                        break;
-                    }
-                }
-            }
-        }
-
-        std::sort(titles.begin(), titles.end());
-
-        std::vector<std::string> diff;
-        std::set_difference(listedTitles.begin(), listedTitles.end(), titles.begin(), titles.end(),
-                            std::inserter(diff, diff.begin()));
-        return diff;
-    }
-
-    int computeOffset(CFW cfw)
-    {
-        switch (cfw) {
-            case CFW::ams:
-                std::filesystem::create_directory(AMS_PATH);
-                std::filesystem::create_directory(AMS_CONTENTS);
-                chdir(AMS_PATH);
-                return std::string(CONTENTS_PATH).length();
-                break;
-            case CFW::rnx:
-                std::filesystem::create_directory(REINX_PATH);
-                std::filesystem::create_directory(REINX_CONTENTS);
-                chdir(REINX_PATH);
-                return std::string(CONTENTS_PATH).length();
-                break;
-            case CFW::sxos:
-                std::filesystem::create_directory(SXOS_PATH);
-                std::filesystem::create_directory(SXOS_TITLES);
-                chdir(SXOS_PATH);
-                return std::string(TITLES_PATH).length();
-                break;
-        }
-        return 0;
-    }
-
-    void extractCheats(const std::string& archivePath, const std::vector<std::string>& titles, CFW cfw, const std::string& version, bool extractAll)
-    {
-        ensureAvailableStorage(archivePath);
-
-        unzFile zfile = unzOpen(archivePath.c_str());
-        unz_global_info gi;
-        unzGetGlobalInfo(zfile, &gi);
-
-        ProgressEvent::instance().setTotalSteps(gi.number_entry);
-        ProgressEvent::instance().setStep(0);
-
-        int offset = computeOffset(cfw);
-
-        for (uLong i = 0; i < gi.number_entry; ++i) {
-            char szFilename[0x301] = "";
-            unzOpenCurrentFile(zfile);
-            unzGetCurrentFileInfo(zfile, NULL, szFilename, sizeof(szFilename), NULL, 0, NULL, 0);
-            std::string filename = szFilename;
-
-            if (ProgressEvent::instance().getInterupt()) {
-                unzCloseCurrentFile(zfile);
-                break;
-            }
-
-            if ((int)filename.size() > offset + 16 + 7 && caselessCompare(filename.substr(offset + 16, 7), "/cheats")) {
-                if (extractAll) {
-                    extractEntry(filename, zfile);
-                }
-                else {
-                    if (std::find_if(titles.begin(), titles.end(), [&filename, offset](std::string title) {
-                            return caselessCompare((title.substr(0, 13)), filename.substr(offset, 13));
-                        }) != titles.end()) {
-                        extractEntry(filename, zfile);
-                    }
-                }
-            }
-
-            ProgressEvent::instance().setStep(i);
-            unzCloseCurrentFile(zfile);
-            unzGoToNextFile(zfile);
-        }
-        unzClose(zfile);
-        if (version != "offline" && version != "") {
-            util::saveToFile(version, CHEATS_VERSION);
-        }
-        ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
-    }
-
-    void extractAllCheats(const std::string& archivePath, CFW cfw, const std::string& version)
-    {
-        extractCheats(archivePath, {}, cfw, version, true);
-    }
-
-    bool isBID(const std::string& bid)
-    {
-        for (char const& c : bid) {
-            if (!isxdigit(c)) return false;
-        }
-        return true;
-    }
-
-    void writeTitlesToFile(const std::set<std::string>& titles, const std::string& path)
-    {
-        std::ofstream updatedTitlesFile;
-        std::set<std::string>::iterator it = titles.begin();
-        updatedTitlesFile.open(path, std::ofstream::out | std::ofstream::trunc);
-        if (updatedTitlesFile.is_open()) {
-            while (it != titles.end()) {
-                updatedTitlesFile << (*it) << std::endl;
-                it++;
-            }
-            updatedTitlesFile.close();
-        }
-    }
-
-    void removeCheats()
-    {
-        std::string path = util::getContentsPath();
-        ProgressEvent::instance().setTotalSteps(std::distance(std::filesystem::directory_iterator(path), std::filesystem::directory_iterator()) + 1);
-        for (const auto& entry : std::filesystem::directory_iterator(path)) {
-            if (ProgressEvent::instance().getInterupt()) {
-                break;
-            }
-            removeCheatsDirectory(entry.path().string());
-            ProgressEvent::instance().incrementStep(1);
-        }
-        std::filesystem::remove(CHEATS_VERSION);
-        ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
-    }
-
-    void removeOrphanedCheats()
-    {
-        auto path = util::getContentsPath();
-        std::vector<std::string> titles = getInstalledTitlesNs();
-        ProgressEvent::instance().setTotalSteps(std::distance(std::filesystem::directory_iterator(path), std::filesystem::directory_iterator()) + 1);
-        for (const auto& entry : std::filesystem::directory_iterator(path)) {
-            if (ProgressEvent::instance().getInterupt()) {
-                break;
-            }
-            if (std::find_if(titles.begin(), titles.end(), [&entry](std::string title) {
-                    return caselessCompare(entry.path().filename(), title);
-                }) == titles.end()) {
-                removeCheatsDirectory(entry.path().string());
-            }
-            ProgressEvent::instance().incrementStep(1);
-        }
-        std::filesystem::remove(CHEATS_VERSION);
-        ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
-    }
-
-    bool removeCheatsDirectory(const std::string& entry)
-    {
-        bool res = true;
-        std::string cheatsPath = fmt::format("{}/cheats", entry);
-        if (std::filesystem::exists(cheatsPath)) res &= fs::removeDir(cheatsPath);
-        if (std::filesystem::is_empty(entry)) res &= fs::removeDir(entry);
-        return res;
+        auto& progress = ProgressEvent::instance();
+        Zip zip(archive);
+        unz_global_info all{};
+        if (!zip.f || unzGetGlobalInfo(zip.f, &all) != UNZ_OK) { progress.setStatusCode(406); return -1; }
+        progress.setTotalSteps(static_cast<int>(all.number_entry) + 1);
+        std::vector<char> buf(256 << 10);
+        long bad = 0;
+        int written = 0;
+        const bool read = zip.forEach([&](const std::string& name, const unz_file_info&) {
+            progress.incrementStep(1);
+            const std::string low = Low(name);
+            const size_t at = low.rfind("/cheats/");
+            if (at == std::string::npos || at < 16 || !low.ends_with(".txt")) return true;
+            const std::string title = name.substr(at - 16, 16), build = name.substr(at + 8, name.size() - at - 12);
+            if (!parseId(title) || !parseId(build) || !wanted(parseId(title))) return true;
+            const Put p = write(zip.f, contents + title + "/cheats/" + build + ".txt", buf, [](size_t) {});
+            if (p != Put::Done) { bad = statusOf(p); return false; }
+            ++written;
+            return true;
+        });
+        progress.setStatusCode(read ? 200 : bad ? bad : 406);
+        progress.setStep(progress.getMax());
+        return read ? written : -1;
     }
 
 }  // namespace extract

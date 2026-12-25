@@ -1,0 +1,927 @@
+ryazhenka-obsolete 1
+# v8.1.5: что ставили прошлые выпуски и чего нет в этом; crc32 размер путь
+00000000 0 atmosphere/aio-switch-updater/.aio-switch-updater
+a5766b70 274 atmosphere/aio-switch-updater/custom_packs.json
+9cd33034 340 atmosphere/aio-switch-updater/hide_tabs.json
+f3b7d395 317 atmosphere/aio-switch-updater/preserve.txt
+207eb6da 3294 atmosphere/contents/00FF0000636C6BFF/perms.json
+aa9c0f7b 52958 atmosphere/contents/0100000000000880/exefs.nsp
+9071ce79 968 atmosphere/contents/0100000000000880/exefs/main.npdm
+87e6efb0 51894 atmosphere/contents/0100000000000880/exefs/main.nso
+00000000 0 atmosphere/contents/0100000000000880/flags/boot2.flag
+995da3b0 1516 atmosphere/contents/01003A400C3DA000/exefs/main.npdm
+ee8a23d1 374150 atmosphere/contents/01003A400C3DA000/exefs/subsdk9
+3dc745d8 1516 atmosphere/contents/01006c100ec08000/exefs/main.npdm
+3e7d8b82 88993 atmosphere/contents/01006c100ec08000/exefs/subsdk9
+a3fdd5fc 1516 atmosphere/contents/0100A66003384000/exefs/main.npdm
+ee8a23d1 374150 atmosphere/contents/0100A66003384000/exefs/subsdk9
+7ea411a6 1516 atmosphere/contents/0100B0C013912000/exefs/main.npdm
+ec8ec379 377543 atmosphere/contents/0100B0C013912000/exefs/subsdk9
+f30ad3aa 1612 atmosphere/contents/0100B9500D1B0000/exefs/main.npdm
+98e3ca64 377924 atmosphere/contents/0100B9500D1B0000/exefs/subsdk9
+f0e61b61 1516 atmosphere/contents/0100C090153B4000/exefs/main.npdm
+ee8a23d1 374150 atmosphere/contents/0100C090153B4000/exefs/subsdk9
+04f7b89d 1516 atmosphere/contents/0100c3c015738000/exefs/main.npdm
+7cb49843 375988 atmosphere/contents/0100c3c015738000/exefs/subsdk9
+281880a0 1628 atmosphere/contents/0100d71004694000/exefs/main.npdm
+53736189 376651 atmosphere/contents/0100d71004694000/exefs/subsdk9
+22d21ecc 194334 atmosphere/contents/4200000000000000/exefs.nsp
+18c24783 195086 atmosphere/contents/4200000000000000/exefs.nsp
+6e2edefe 213694 atmosphere/contents/4200000000000000/exefs.nsp
+aa87d404 6 atmosphere/contents/4200000000000000/flags/boot2.flag
+a779606f 93 atmosphere/contents/4200000000000000/toolbox.json
+164778ca 94 atmosphere/contents/4200000000000000/toolbox.json
+f6fc6037 164 atmosphere/contents/4200000000000000/toolbox.json
+3572ad0f 190 config/led-control/config.txt
+00000000 0 config/led-control/reload
+aca16a6a 4 config/MasterVolume/config.bin
+fbb0d5b1 19716 config/ryazhahand/expansion/nx-ovlloader+.zip
+a1de3484 19714 config/ryazhahand/expansion/nx-ovlloader.zip
+5a6808a6 9148 config/ryazhahand/sounds/enter.wav
+8bceca7a 9622 config/ryazhahand/sounds/enter.wav
+d0a631de 9148 config/ryazhahand/sounds/exit.wav
+fbb168ea 9320 config/ryazhahand/sounds/move.wav
+d7338c6a 7826 config/ryazhahand/sounds/off.wav
+f4e721c1 9468 config/ryazhahand/sounds/off.wav
+c55ee77e 7826 config/ryazhahand/sounds/on.wav
+514936cc 9468 config/ryazhahand/sounds/on.wav
+cdcc1972 4966 config/ryazhahand/sounds/settings.wav
+57791b86 45787 config/ryazhahand/sounds/sounds.zip
+deca76d4 382 config/ryazhahand/sounds/tick.wav
+01eec311 760 config/ryazhahand/sounds/wall.wav
+32900b8c 852 config/ryazhahand/sounds/wall.wav
+88369682 647 config/RyazhenkaTop/curves.ini
+5611cf52 165 config/sphaira/config.ini
+f09e604e 177 config/sphaira/config.ini
+c1772ec3 193 config/sphaira/config.ini
+4f60bbc8 23960 config/sphaira/i18n/ru.json
+362b0f43 24437 config/sphaira/i18n/ru.json
+273bc9ab 69 config/sphaira/playlog.ini
+b34c4d5e 73 config/sphaira/playlog.ini
+a705155c 270 config/status-monitor/lang/zh_CN.json
+a705155c 270 config/status-monitor/lang/zh_TW.json
+1dc78a6f 55 config/sys-clk/config.ini
+666f85cd 73 config/sys-clk/config.ini
+d764d71b 74 config/sys-clk/config.ini
+c8453315 88 config/sys-clk/config.ini
+14a72f67 495 config/sys-clk/config.ini.template
+bdbc2ae9 981 config/sys-clk/lang/de.json
+1c0e030c 2064 config/sys-clk/lang/de.json
+ece92551 900 config/sys-clk/lang/en.json
+7bb37f60 1930 config/sys-clk/lang/en.json
+31aed3cd 980 config/sys-clk/lang/es.json
+7042f5ab 1997 config/sys-clk/lang/es.json
+bfc8f46f 912 config/sys-clk/lang/fr.json
+eb526d67 1989 config/sys-clk/lang/fr.json
+b0ad382f 966 config/sys-clk/lang/it.json
+97ae13b7 2007 config/sys-clk/lang/it.json
+1971c662 1079 config/sys-clk/lang/ja.json
+7ed41a47 2232 config/sys-clk/lang/ja.json
+2b484051 976 config/sys-clk/lang/ko.json
+aa7a621a 1993 config/sys-clk/lang/ko.json
+8de8826d 988 config/sys-clk/lang/nl.json
+9ba945e2 2020 config/sys-clk/lang/nl.json
+583b26b6 965 config/sys-clk/lang/pl.json
+84694d2d 1996 config/sys-clk/lang/pl.json
+60e1fdb0 929 config/sys-clk/lang/pt.json
+720c5ee5 1964 config/sys-clk/lang/pt.json
+b2fa66a2 1126 config/sys-clk/lang/ru.json
+f80e3b8a 2350 config/sys-clk/lang/ru.json
+66b582b7 2355 config/sys-clk/lang/ru.json
+ef4c723d 1131 config/sys-clk/lang/uk.json
+74437740 2403 config/sys-clk/lang/uk.json
+4169f75d 893 config/sys-clk/lang/zh-cn.json
+ba69e466 1875 config/sys-clk/lang/zh-cn.json
+73bdd2b2 902 config/sys-clk/lang/zh-tw.json
+1e3ee420 1881 config/sys-clk/lang/zh-tw.json
+9e888549 1735 config/sys-clk/theme.ini
+56d98502 913 config/sys-tune/blacklist.ini
+b9d00611 413 config/sys-tune/config.ini
+cb17f7c4 388 config/ultrahand/config.ini
+fbb0d5b1 19716 config/ultrahand/expansion/nx-ovlloader+.zip
+a1de3484 19714 config/ultrahand/expansion/nx-ovlloader.zip
+5c9a5ef9 5146 config/ultrahand/lang/de.json
+3475f492 4825 config/ultrahand/lang/en.json
+a1c93a6b 5066 config/ultrahand/lang/es.json
+6e74cc90 5297 config/ultrahand/lang/fr.json
+ac453d90 5167 config/ultrahand/lang/it.json
+d7dbfb2f 5531 config/ultrahand/lang/ja.json
+22484f39 5068 config/ultrahand/lang/ko.json
+439a03b7 5019 config/ultrahand/lang/nl.json
+7f316bbf 5121 config/ultrahand/lang/pl.json
+ae9693ed 5283 config/ultrahand/lang/pt.json
+877e9a63 6442 config/ultrahand/lang/ru.json
+24cde779 6561 config/ultrahand/lang/uk.json
+39588abc 5121 config/ultrahand/lang/zh-cn.json
+93f7fe08 5067 config/ultrahand/lang/zh-tw.json
+7ac5d332 311 config/ultrahand/overlays.ini
+b310153d 316 config/ultrahand/overlays.ini
+9032e026 47 config/ultrahand/packages.ini
+c956864e 57 config/ultrahand/packages.ini
+6918c876 1662 config/ultrahand/theme.ini
+5ea402a8 1922 config/ultrahand/themes/5IFIR.ini
+309e36c5 646 config/ultrahand/themes/classic.ini
+6918c876 1662 config/ultrahand/themes/Ryazha_Amber_mode.ini
+e845d9e4 1598 config/ultrahand/themes/Ryazha_Blue_Gradient.ini
+b55a67d5 897 config/ultrahand/themes/Ryazha_Cyber_Forest.ini
+73c03401 1856 config/ultrahand/themes/Ryazha_Cyberpunk.ini
+6aecf694 1598 config/ultrahand/themes/Ryazha_Dark_Elegance.ini
+931bf543 1817 config/ultrahand/themes/Ryazha_defolt_green.ini
+370d49da 713 config/ultrahand/themes/Ryazha_Galactic_Core.ini
+76010755 675 config/ultrahand/themes/Ryazha_Holographic_UI.ini
+da5b7b1e 1598 config/ultrahand/themes/Ryazha_Kvas1ck_popyor.ini
+ad2c2800 697 config/ultrahand/themes/Ryazha_Molten_Lava.ini
+377944f4 638 config/ultrahand/themes/Ryazha_Neon_Samurai.ini
+56979f03 1598 config/ultrahand/themes/Ryazha_Neon_Spectrum.ini
+9d5d1031 894 config/ultrahand/themes/Ryazha_Obsidian_Glass.ini
+6256f9f4 1598 config/ultrahand/themes/Ryazha_purpule_bionic.ini
+70738529 726 config/ultrahand/themes/Ryazha_Quantum_Foam.ini
+ba7b9acf 1012 config/ultrahand/themes/Ryazha_Retro_80x.ini
+0c742a2d 1922 config/ultrahand/themes/Ultra Paw.ini
+b245459d 1918 config/ultrahand/themes/ultra.ini
+27cb46fb 232197 SaltySD/saltynx.log
+fcbfb655 13744 SaltySD/saltynx_bootstrap32_3k.elf
+b3bd60d8 13744 SaltySD/saltynx_bootstrap32_5k.elf
+e985aedb 29165 SaltySD/saltynx_core.log
+76e751e0 27576 SaltySD/saltysd_bootstrap.elf
+39067d16 27864 SaltySD/saltysd_bootstrap.elf
+372e2fad 28224 SaltySD/saltysd_bootstrap.elf
+00d8b9c5 13720 SaltySD/saltysd_bootstrap32_3k.elf
+8555b806 13720 SaltySD/saltysd_bootstrap32_3k.elf
+0ad4acb6 13728 SaltySD/saltysd_bootstrap32_3k.elf
+0f94b9bb 13728 SaltySD/saltysd_bootstrap32_3k.elf
+88c4af6d 13728 SaltySD/saltysd_bootstrap32_3k.elf
+c93d5435 13732 SaltySD/saltysd_bootstrap32_3k.elf
+53a0d5f5 13720 SaltySD/saltysd_bootstrap32_5k.elf
+de96fa6c 13720 SaltySD/saltysd_bootstrap32_5k.elf
+77541847 13728 SaltySD/saltysd_bootstrap32_5k.elf
+9b45ea59 13728 SaltySD/saltysd_bootstrap32_5k.elf
+9d791b8c 13728 SaltySD/saltysd_bootstrap32_5k.elf
+7de1d68d 13732 SaltySD/saltysd_bootstrap32_5k.elf
+510fdd7a 168072 SaltySD/saltysd_core.elf
+a7584063 168072 SaltySD/saltysd_core.elf
+e2ff9d21 168072 SaltySD/saltysd_core.elf
+708431de 205416 SaltySD/saltysd_core.elf
+773db4bd 205416 SaltySD/saltysd_core.elf
+f3fac169 205416 SaltySD/saltysd_core.elf
+1505d0a0 209512 SaltySD/saltysd_core.elf
+48cd7845 209512 SaltySD/saltysd_core.elf
+105ad72d 148064 SaltySD/saltysd_core32.elf
+6045b908 148064 SaltySD/saltysd_core32.elf
+8525cce0 148064 SaltySD/saltysd_core32.elf
+33d165cf 177096 SaltySD/saltysd_core32.elf
+d2cd3e2f 177096 SaltySD/saltysd_core32.elf
+66a82f1f 181200 SaltySD/saltysd_core32.elf
+ed7a3412 193496 SaltySD/saltysd_core32.elf
+fba9b0e2 197592 SaltySD/saltysd_core32.elf
+05198f3a 270 switch/.overlays/auto_cache_clean.flag
+d8a91520 1013957 switch/.overlays/MasterVolume.ovl
+3251df87 380984 switch/.overlays/Nx-FanControl.ovl
+a39bfe03 1028156 switch/.overlays/Status-Monitor-Overlay.ovl
+4ccf3fa8 1052732 switch/.overlays/Status-Monitor-Overlay.ovl
+691e0543 958524 switch/.overlays/sys-clk-overlay.ovl
+6db18114 974908 switch/.overlays/sys-clk-overlay.ovl
+5b4644c3 983100 switch/.overlays/sys-clk-overlay.ovl
+3ea02c92 991292 switch/.overlays/sys-clk-overlay.ovl
+911eaf96 1196092 switch/.overlays/sys-clk-overlay.ovl
+b6aab19b 1204284 switch/.overlays/sys-clk-overlay.ovl
+9328c02b 1208380 switch/.overlays/sys-clk-overlay.ovl
+a7cca786 1228860 switch/.overlays/sys-clk-overlay.ovl
+ac5c13fd 405560 switch/.overlays/sys-tune-overlay.ovl
+36fc1d39 413752 switch/.overlays/sys-tune-overlay.ovl
+1aea0314 3392 switch/.packages/boot_package.ini
+0380f7ee 3431 switch/.packages/boot_package.ini
+46049508 3438 switch/.packages/boot_package.ini
+b9bfd594 3609 switch/.packages/boot_package.ini
+8b091a0d 3641 switch/.packages/boot_package.ini
+b4061d19 3647 switch/.packages/boot_package.ini
+7f63f3f3 72 switch/.packages/config.ini
+4d814475 332 switch/.packages/package.ini
+2753809b 639 switch/.packages/package.ini
+ba2fc8ff 781 switch/.packages/package.ini
+cdfe5b39 786 switch/.packages/package.ini
+6e91ca30 3511 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/configure_commands.ini
+d6e8ecfa 3532 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/configure_commands.ini
+c4921483 675840 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/data/mesosphere_1.85MB_1.10.bin
+46b7b54a 675840 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/data/mesosphere_1.85MB_1.9.bin
+204c7a9f 675840 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/data/mesosphere_stripped.bin
+be1f0bc7 3406 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/memory_hack.ini
+4a0cbf41 3437 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/memory_hack.ini
+405c2bc2 91 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/package.ini
+89bcd667 874 switch/.packages/Ryazhenkabestcfw Tuner/Data/AtmosPatches/package.ini
+472238b8 1535 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/boot_package.ini
+dc82fa1f 1551 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/boot_package.ini
+88369682 647 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/config.ini
+77909c9e 713 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/config.ini
+a0d55380 1020 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Backup.ini
+b8d2b5fc 1030 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Backup.ini
+70883fbe 2566 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Custom.ini
+f2855810 2576 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Custom.ini
+67df0754 2582 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Custom.ini
+ce7fb723 6869 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Manager.ini
+7beee70b 6983 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Manager.ini
+9c22ace5 6995 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Manager.ini
+c6e2c842 6995 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Manager.ini
+ff9a6502 6995 switch/.packages/Ryazhenkabestcfw Tuner/Data/Fans/Curves Manager.ini
+0062e3ea 58 switch/.packages/Ryazhenkabestcfw Tuner/Data/Online/config.ini
+6a34917f 2490 switch/.packages/Ryazhenkabestcfw Tuner/Data/Online/Online Tools.ini
+867a4cd3 8377 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Backup Manager.ini
+8cbf45ca 8377 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Backup Manager.ini
+f553ad3a 10102 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Backup Manager.ini
+c28dd78c 10678 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Backup Manager.ini
+880a123e 10724 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Backup Manager.ini
+9485c477 43 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/backup names.txt
+826d357d 83 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/backup names.txt
+d102bb8d 83 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/backup names.txt
+cbce3840 110 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz E.json
+a91e0c64 142 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz E.json
+5d53ce75 148 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz E.json
+d64420ff 143 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz M.json
+f3721354 150 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz M.json
+a969c222 172 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz M.json
+a487f50c 187 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU MHz M.json
+d0366792 185 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU Preset.json
+d6d111d9 201 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU Preset.json
+fd2d6c61 138 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU Table.json
+a7eedfc7 172 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU Table.json
+bf7410db 176 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU Table.json
+5a4b23c4 195 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU UV.json
+0598685e 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/CPU UV.json
+c3a4fa85 380 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS Offset Index.json
+441f5e9a 578 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS Offset Index.json
+80d5c534 554 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS Offset.json
+e874a624 693 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS Offset.json
+9099e8aa 1118 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS.json
+a3fc5710 1390 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU DVFS.json
+f101e9b2 988 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU mV Index E.json
+1fe2cfaa 1431 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU mV Index E.json
+47676fd7 1679 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU mV Index M.json
+17e9456f 2423 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU mV Index M.json
+9eea72c4 168 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Offset Index.json
+ea486251 261 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Offset Index.json
+c56ef567 872 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Offset.json
+b67a4d79 1086 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Offset.json
+d0366792 185 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Preset.json
+d6d111d9 201 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Preset.json
+6296edc2 120 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU UV E.json
+809cd349 146 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU UV E.json
+9b5fe195 109 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU UV M.json
+9dc3ef2c 142 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU UV M.json
+ff5f1985 1172 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU vMin M.json
+1fae36b6 1444 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU vMin M.json
+a71d617e 140 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU vMinO Preset.json
+4669366a 242 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU vMinO Preset.json
+85fd87e7 2866 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Voltages.json
+6fd38bc3 3527 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/GPU Voltages.json
+4529e164 98 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM DRAM.json
+2ac59e13 149 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM DRAM.json
+fb3320b1 415 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM DVB.json
+f4b21e96 503 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM DVB.json
+31ad99a7 553 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Model.json
+29603a0d 678 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Model.json
+d0366792 185 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Preset E.json
+d6d111d9 201 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Preset E.json
+82625a4e 152 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Preset M.json
+90b13984 165 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Preset M.json
+43e1a75f 615 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Timings.json
+6cb3e738 932 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Timings.json
+58a7ca4f 2802 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Vdd.json
+a2b0071b 3817 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/RAM Vdd.json
+8ddc609c 472 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/Versions.json
+b67e11f2 670 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/Versions.json
+ee59dccc 4413 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/Voltages.json
+cd1aec64 5404 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Boot Jsons/Voltages.json
+dfd797ac 38967 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/boot_package.ini
+3fb54932 41160 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/boot_package.ini
+37e3c969 41276 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/boot_package.ini
+1de8560b 41280 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/boot_package.ini
+50b88de7 159 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+8b1e9801 195 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+3f70b467 498 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/config.ini
+d7c9cb32 5857 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Current Main.ini
+bac5eb07 5858 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Current Main.ini
+64427101 276 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Core.ini
+04a008d9 275 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Default.ini
+6d81ee74 275 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Mega.ini
+4a48db3d 276 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Red.ini
+20fbb280 275 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Ryazhenka boost.ini
+39ff06c4 275 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Ryazhenka boost.ini
+4a48db3d 276 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Ryazhenka.ini
+39ff06c4 275 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Erista/Ultra.ini
+471afd41 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Core.ini
+7bfe2290 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Core.ini
+69440e1e 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Default.ini
+f27e9c5e 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Default.ini
+199614a5 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Mega.ini
+de4e6657 214 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Mega.ini
+4f0eda03 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Balance.ini
+e97b198f 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Balance.ini
+bfd20425 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Balance.ini
+a5d27edc 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Eco.ini
+c80e0e48 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Eco.ini
+783d6258 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Eco.ini
+9f8d22cf 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Super.ini
+3d522b60 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Super.ini
+320ce71c 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AA-MGCL/Super.ini
+8567342f 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Balance.ini
+97f87737 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Balance.ini
+b2dc63d3 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Balance.ini
+f1e5fe02 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Eco.ini
+3a0d31ce 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Eco.ini
+5c527e1e 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Eco.ini
+1e58a2d8 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Super.ini
+d569ad03 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Super.ini
+03c5869b 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AB-MGCL/Super.ini
+8780fdeb 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Balance.ini
+dad61d8e 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Balance.ini
+0ad845ba 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Balance.ini
+3d0cd26e 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Eco.ini
+c19db56f 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Eco.ini
+b449b3ce 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Eco.ini
+900016a7 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Super.ini
+b1c231f7 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Super.ini
+ca2d3fbc 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/AM-MGCJ/Super.ini
+a361827b 265 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Balance.ini
+05459177 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Balance.ini
+163ad57e 269 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Default.ini
+0355ab09 274 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Default.ini
+13af36bf 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Default.ini
+fc6ceef6 270 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Eco.ini
+f9c879f8 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Eco.ini
+5dcb19f9 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Balance.ini
+05459177 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Balance.ini
+384fe3bc 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Balance.ini
+3b528571 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Eco.ini
+f9c879f8 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Eco.ini
+305b20ba 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Eco.ini
+e8a4a85a 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Super.ini
+3c094828 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Super.ini
+273e26d2 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NEE/Super.ini
+2a3d911b 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Balance.ini
+8a6e7cfd 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Balance.ini
+cb4cca4b 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Balance.ini
+7c413cea 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Eco.ini
+d9c06612 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Eco.ini
+57aff340 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Eco.ini
+e6be9512 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Super.ini
+5cc1cf2e 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Super.ini
+b1ee62cf 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/NME/Super.ini
+1487041f 265 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Super.ini
+3c094828 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/Super.ini
+3d881e12 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Balance.ini
+26ab4eb0 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Balance.ini
+bf88f118 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Balance.ini
+a0f47760 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Eco.ini
+f9a2527e 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Eco.ini
+0ef432a7 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Eco.ini
+4d98e61a 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Super.ini
+5d14ce86 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Super.ini
+6825431c 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTB/Super.ini
+015ce943 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Balance.ini
+a6d279ce 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Balance.ini
+fb0fa079 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Balance.ini
+865f7584 269 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Eco.ini
+db4ca0bc 274 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Eco.ini
+df04f53c 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Eco.ini
+16dc020f 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Super.ini
+cdc655b7 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Super.ini
+3bfada7f 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTE/Super.ini
+1bf61277 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Balance.ini
+3797bb07 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Balance.ini
+7697e7b8 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Balance.ini
+8e603f6f 269 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Eco.ini
+970fc68e 274 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Eco.ini
+f783eb0a 304 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Eco.ini
+0c76f93b 297 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Super.ini
+5c83977e 299 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Super.ini
+b6629dbe 307 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/RAM/WTF/Super.ini
+e121f4a5 215 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Red.ini
+3f0ff21d 215 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Ryazhenka boost.ini
+aa01c37a 215 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Ryzhenka.ini
+af18285d 215 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Mariko/Ultra.ini
+0f1bf04d 3647 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+9dcc8192 3926 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+afa3033b 3960 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+9c1920ab 4025 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+2fa70bcc 4053 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+71092b76 4074 switch/.packages/Ryazhenkabestcfw Tuner/Data/Presets/Presets Manager.ini
+539a26a5 2482 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Advanced/Advanced EMC.ini
+9c334258 1969 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Advanced/CPU Core Control.ini
+858edfb2 6422 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Advanced/CPU Governor.ini
+fbec8eb4 11519 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Advanced/Governors.ini
+6e393227 4835 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Boost.ini
+39b6e1bc 5139 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Boost.ini
+96aa7075 2278 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Profile.ini
+84209e73 2653 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Profile.ini
+e5f41bb4 2767 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Profile.ini
+1d41b760 6493 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Auto Update Checker.ini
+dd771b07 7203 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/AutoCacheCleaner.ini
+44504b85 13015 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+5fb87b1c 13421 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+a95102ca 13431 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+34afa9c5 13535 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+890ec6f7 13539 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+299be65d 13595 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+53c524d5 14135 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/boot_package.ini
+a0b92b29 44 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+9ced9696 129 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+01e3835b 1868 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+33ddfedb 1892 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+d0a20492 2523 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+136a7f57 2551 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+af1f077c 2555 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/config.ini
+a938d08e 3085 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+f3ee6afc 3860 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+62e046a9 3862 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+b08466a7 4204 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+ec827cd0 4591 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+6c03e3ef 4614 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+4c4287ec 4623 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+b599d608 4748 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU.ini
+5cdd6aa0 609 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost E.json
+6a75d431 626 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost E.json
+b4316eb3 645 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost E.json
+d5ff894f 884 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost E.json
+904b8f4f 818 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost M.json
+aa1c352c 1005 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost M.json
+d487501d 1028 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost M.json
+242ecaa9 1065 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost M.json
+2bee2ddc 1085 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Boost M.json
+00148d4b 92 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz E.json
+aab8d068 131 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz E.json
+df03f581 478 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz E.json
+e1a8de8b 508 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz E.json
+f3654ec6 259 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz M.json
+fab8a637 302 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz M.json
+1628d83e 362 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz M.json
+df03f581 478 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz M.json
+e1a8de8b 508 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU MHz M.json
+65ff2f4c 347 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Table.json
+b2e23678 485 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Table.json
+dfbbc0d3 528 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Table.json
+8a07dc51 540 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Table.json
+d91898b3 583 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU Table.json
+278ac3e6 233 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV E.json
+faef69dc 359 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV E.json
+1c4af0be 675 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV E.json
+2058b348 489 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV H.json
+df2d1ad7 776 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV H.json
+02d775f3 1514 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV H.json
+e7fb19f8 344 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV M.json
+b403b871 536 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV M.json
+10ae4153 1011 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU UV M.json
+7ec37ec4 600 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax E.json
+c0d8ec6d 826 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax E.json
+3da3b63e 1155 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax E.json
+336a9e85 1826 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax M.json
+83eedb56 2739 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax M.json
+cacd3f75 3605 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMax M.json
+c89fe3c6 488 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin E.json
+dc48957c 2414 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin E.json
+46f3f41b 3325 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin E.json
+241e5fc7 3141 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin High.json
+1b4ed15d 3486 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin High.json
+979a33ee 5328 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin High.json
+c2f10b54 5330 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin High.json
+dfe51fd5 2079 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin M.json
+ba0f1fd7 2144 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin M.json
+2d0f3ab2 2865 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/CPU/CPU vMin M.json
+41c20e24 2112 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/Benchmark Mode.ini
+90ca1505 179 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/config.ini
+259f7e2c 1709 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/DRAM Calibration.ini
+3b45da25 2640 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/Extreme Overdrive.ini
+3214a88d 1452 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/ReverseNX Mode.ini
+4e4927bb 1114 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Extreme/SoC Voltage.ini
+c44df155 2198 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+6b3144a3 3403 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+ddd71fce 3410 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+94c9762c 3412 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+3d294165 3986 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+8cd9c38a 4075 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+f5a177e0 4078 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU.ini
+f64a8fbb 1081 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU DVFS.json
+3a5bef53 1576 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU DVFS.json
+b01c6dd6 1577 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU DVFS.json
+16e8b1dd 704 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU MHz M.json
+3882441e 476 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Off.json
+c0248665 692 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Off.json
+e3843182 937 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Speedo.json
+a9defb3a 1025 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Speedo.json
+fbdbfc49 152 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU UV E.json
+62eb5d9c 249 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU UV E.json
+5826e47d 141 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU UV M.json
+478bf0a3 247 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU UV M.json
+2e29f55e 1464 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMax.json
+50fd2356 2223 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMax.json
+017bc7d4 2749 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMin E.json
+03721187 3783 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMin E.json
+e241f662 3419 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMin M.json
+1f1d816b 4703 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU vMin M.json
+d693cc6d 4090 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages E ST.json
+9a469d75 5676 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages E ST.json
+231f624e 4158 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages E.json
+9ccbb740 5765 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages E.json
+8013ceec 6981 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages M ST.json
+d4a3131a 9809 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages M ST.json
+b3b45ba7 5565 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages M.json
+2770f381 7703 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/GPU/GPU Voltages M.json
+84723326 3882 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Loader Patch.ini
+2c62b87c 1224 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Power/Battery Manager.ini
+a5f24232 887 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Power/Network Boost.ini
+fc8d0a0b 1457 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Power/Power States.ini
+93755718 3657 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets Export Import.ini
+1ff9723d 3751 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets Export Import.ini
+5a763ba6 841 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+b8aba8f3 907 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+9daed20c 908 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+5482da5d 914 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+58ba2527 915 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+91a52d98 915 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Presets.ini
+5b4cfa9e 6150 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Profiles/Game Profiles Custom.ini
+3ebda7cf 7955 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Profiles/Game Profiles.ini
+ba5ce94f 10499 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Profiles/Quick Switch.ini
+9d7a5e05 2910 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+d92be7d8 2925 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+226f1d5b 2929 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+c126aaf9 2929 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+b28f45fa 5071 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+5bfced55 5546 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+29d3cdef 7115 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+3abc3da8 8001 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/QuickActions.ini
+0e8ec3b3 4225 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM.ini
+5bc915af 5136 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM.ini
+012ecb1a 5395 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM.ini
+e5011cac 5980 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM.ini
+0f7b09d7 6735 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM.ini
+407ec8f0 446 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM DVB E.json
+f73c8627 556 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM DVB E.json
+b2834525 662 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM DVB M.json
+1b2c6bdf 878 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM DVB M.json
+18d4542a 2928 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz E.json
+93a6ed66 3630 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz E.json
+396f640d 3877 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz E.json
+89a10e14 2361 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz M.json
+a7aee967 3313 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz M.json
+3193532c 3479 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM MHz M.json
+cc1e627c 2119 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 E.json
+d1302e6f 2887 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 E.json
+2cc1f1ec 2906 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 E.json
+fa74577e 2689 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 M.json
+8cdd5a8a 3779 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 M.json
+d0ec42bb 3798 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vdd2 M.json
+00b1adf0 4692 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vddq.json
+1a85f16d 6660 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vddq.json
+d9ef0adb 6676 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/RAM Vddq.json
+d88f3154 338 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T1 tRCD.json
+4a7f49d4 779 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T1 tRCD.json
+d88f3154 338 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T2 tRP.json
+4a7f49d4 779 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T2 tRP.json
+9ec23698 422 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T3 tRAS.json
+bd528e90 973 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T3 tRAS.json
+6c9f738d 333 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T4 tRRD.json
+bf9de81b 786 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T4 tRRD.json
+ee69baee 254 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T5 tRFC E.json
+2efc5ddd 585 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T5 tRFC E.json
+b7b0dc97 383 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T5 tRFC.json
+dbf1057c 873 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T5 tRFC.json
+fe14fe2b 413 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T6 tRTW.json
+01ffa5f3 972 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T6 tRTW.json
+fe14fe2b 413 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T7 tWTR.json
+01ffa5f3 972 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T7 tWTR.json
+cd3e1e21 334 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T8 tREFI.json
+5a9c98f7 668 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/RAM/T8 tREFI.json
+85d999a2 12691 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+9989b49d 16768 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+d296a35a 16769 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+eb1b9f9f 16769 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+f000014a 16769 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+5e92be54 17651 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+35fcbec9 17951 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+3f39b7d0 17951 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/ReadyPresets.ini
+e31ed1e8 3502 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+01a27250 4493 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+66c8035a 5615 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+161bfd3b 6507 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+ca0bb3e9 6507 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+e09f7dad 6507 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+c570d092 11455 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Status Dashboard.ini
+b986fa0d 1207 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+74b02a8c 1231 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+a225ef49 1231 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+b30627bb 1231 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+7cdf6d66 1244 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+65c196e4 1291 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+68541477 1291 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Support Chat.ini
+f5434c6f 1624 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/System Patches.ini
+a5980288 2034 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/System Patches.ini
+4af417cd 3727 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Temperature Alerts.ini
+19645b3c 4790 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Throttle Log.ini
+2b55a911 4795 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Throttle Log.ini
+c92e354c 6684 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Throttle Log.ini
+00683107 1802 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+402bbc72 1802 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+6aac6926 1802 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+d8b29e37 1802 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+0e249090 2692 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+571794c1 2894 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+c43ff201 2917 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+22def43e 2961 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+16fc4e17 3065 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+430ff0a3 3203 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+693cd2e9 3203 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+76e246f0 3203 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/Tuner.ini
+acabd63f 12407 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/UV3.ini
+9ca5373d 13793 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/UV3.ini
+69a0afe9 13888 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/UV3.ini
+126537f5 13949 switch/.packages/Ryazhenkabestcfw Tuner/Data/Tuner/UV3.ini
+130cdd73 354896 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/8gb.zip
+21f7f1f7 355073 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/8gb.zip
+3d598791 278 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+0c29e2f9 279 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+ea1e7391 314 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+9824dc71 477 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/config.ini
+2e7d8b2f 1787 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Custom.ini
+2153fc1d 2099 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Custom.ini
+119d2042 2236 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Custom.ini
+a25ba50b 8054 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Manager.ini
+f3b668b2 8091 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Manager.ini
+8c12db1c 8251 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Curves Manager.ini
+afef44d2 698 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/delete.json
+c599fc13 851 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/delete.json
+96b24452 991 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/delete.json
+13ef744b 40772 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/exosphere.bin
+47f88255 40772 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/exosphere.bin
+7a398413 40788 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/exosphere_8GB.bin
+ed1d28b4 2288 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/monitor preset.json
+df4edece 2507 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/monitor preset.json
+3f9eba1f 2609 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/monitor preset.json
+50a92893 1678 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Patch 8gb.ini
+93e5c812 1738 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Patch 8gb.ini
+79a2d144 109272 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/payload_8GB.bin
+679b9b1b 891 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/ram.json
+46810adb 1188 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/ram.json
+b1c7952c 1196 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/ram.json
+98a09f90 1216 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/ram.json
+f7e38fc9 1223 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/ram.json
+0af3b0f1 2519 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Updater.ini
+84380f7b 3665 switch/.packages/Ryazhenkabestcfw Tuner/Data/Updater/Updater.ini
+f5e50dcd 1849 switch/.packages/Ryazhenkabestcfw Tuner/README.md
+9a2cdd17 1458 switch/.packages/Ryazhenkabestcfw Tuner/realese.txt
+1812fd26 446083 switch/daybreak/daybreak.nro
+2058501a 450179 switch/daybreak/daybreak.nro
+a69315e8 344799 switch/haze.nro
+8c87d9b4 9202092 switch/ModCD/ModCD.nro
+9883d7ad 9234860 switch/ModCD/ModCD.nro
+459bd057 225189 switch/reboot_to_payload.nro
+f514cc1a 225189 switch/reboot_to_payload.nro
+dd3a8b58 231498 switch/RyazhaAI/ryazha-ai.nro
+6c3e1fed 297053 switch/RyazhaAI/ryazha-ai.nro
+00000000 0 switch/RyazhenkaAI/data/feature_auto_60fps.txt
+00000000 0 switch/RyazhenkaAI/data/feature_fast_charging.txt
+fb129f78 607 switch/RyazhenkaAI/data/guide_backup_restore_en.txt
+a38c7703 1116 switch/RyazhenkaAI/data/guide_backup_restore_ru.txt
+e15a6772 663 switch/RyazhenkaAI/data/guide_cpu_overclocking_en.txt
+4348b475 1124 switch/RyazhenkaAI/data/guide_cpu_overclocking_ru.txt
+c31c4ae0 603 switch/RyazhenkaAI/data/guide_gpu_undervolting_en.txt
+7135d6fa 1043 switch/RyazhenkaAI/data/guide_gpu_undervolting_ru.txt
+133ffef2 575 switch/RyazhenkaAI/data/guide_presets_usage_en.txt
+47a302c9 1050 switch/RyazhenkaAI/data/guide_presets_usage_ru.txt
+0a2935f2 613 switch/RyazhenkaAI/data/guide_ram_timing_tuning_en.txt
+bf24935c 1102 switch/RyazhenkaAI/data/guide_ram_timing_tuning_ru.txt
+b7792c66 1364 switch/RyazhenkaAI/data/guide_ryazhenka.txt
+619ae8fb 628 switch/RyazhenkaAI/data/guide_thermal_protection_en.txt
+7a87fa8a 1076 switch/RyazhenkaAI/data/guide_thermal_protection_ru.txt
+d8c1117f 522 switch/RyazhenkaAI/data/guide_throttle_log_en.txt
+39da3a55 1055 switch/RyazhenkaAI/data/guide_throttle_log_ru.txt
+4944b775 1398 switch/RyazhenkaAI/data/guide_tuner.txt
+d507305a 250 switch/RyazhenkaAI/data/sample_atmosphere_troubleshooting.txt
+da65098d 434 switch/RyazhenkaAI/data/sample_atmosphere_troubleshooting.txt
+5ca41416 230 switch/RyazhenkaAI/data/sample_switch_hacking_faq.txt
+955fcf7d 454 switch/RyazhenkaAI/data/sample_switch_hacking_faq.txt
+9b9b544c 2438349 switch/sphaira/sphaira.nro
+ec3f0a9d 5110453 switch/sphaira/sphaira.nro
+c89c382b 59 tagNX/.gitignore
+fe387fc0 6163 tagNX/config.json
+5e618582 1084 tagNX/config.mk
+26eda685 1516 tagNX/deploy/main.npdm
+98e3ca64 377924 tagNX/deploy/subsdk9
+c0039d12 615 tagNX/exlaunch.sh
+013faf8f 34522 tagNX/LICENSE
+e94ddac9 1202 tagNX/Makefile
+018ba49c 3990 tagNX/misc/link.ld
+00000000 0 tagNX/misc/mk/as_rtld.mk
+eeb48835 6308 tagNX/misc/mk/common.mk
+02f89892 201 tagNX/misc/mk/deploy.mk
+00000000 0 tagNX/misc/mk/module.mk
+d3bc318f 121 tagNX/misc/mk/npdm.mk
+cd2cc772 3277 tagNX/misc/npdm-json/application.json
+e4f2b255 3359 tagNX/misc/npdm-json/qlaunch.json
+b982c55d 2246 tagNX/misc/scripts/deploy-ftp.py
+5b1cf45e 360 tagNX/misc/scripts/deploy-ryu.sh
+85432a20 160 tagNX/misc/scripts/deploy-sd.sh
+00000000 0 tagNX/misc/scripts/make-npdm-json.py
+1c6d747b 332 tagNX/misc/scripts/post-build.sh
+d3a9f803 217 tagNX/misc/specs/as_rtld.specs
+f81f68ce 252 tagNX/misc/specs/module.specs
+54533cf2 39 tagNX/README.md
+19b42816 2489 tagNX/source/common.hpp
+2debab25 1161 tagNX/source/lib.hpp
+46b48859 275 tagNX/source/lib/alloc.hpp
+548c5169 318 tagNX/source/lib/armv8.hpp
+fe3f9851 1223 tagNX/source/lib/armv8/instructions.hpp
+8ba84cc2 1062 tagNX/source/lib/armv8/instructions/base.hpp
+5162acb0 912 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/add_immediate.hpp
+66721cd8 918 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/adds_immediate.hpp
+c8d8e1ef 1184 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/base.hpp
+1eadbc77 787 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/cmn_immediate.hpp
+f5592468 787 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/cmp_immediate.hpp
+5630bdc2 912 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/sub_immediate.hpp
+51c30db3 918 tagNX/source/lib/armv8/instructions/op100x/add_subtract_immediate/subs_immediate.hpp
+16974115 432 tagNX/source/lib/armv8/instructions/op100x/base.hpp
+72d718bc 618 tagNX/source/lib/armv8/instructions/op100x/logical_immediate/base.hpp
+733e1ed9 3207 tagNX/source/lib/armv8/instructions/op100x/logical_immediate/orr_immediate.hpp
+d2aca911 668 tagNX/source/lib/armv8/instructions/op100x/move_wide_immediate/base.hpp
+c9c035ac 1153 tagNX/source/lib/armv8/instructions/op100x/move_wide_immediate/movk.hpp
+d2ccbd71 1153 tagNX/source/lib/armv8/instructions/op100x/move_wide_immediate/movn.hpp
+a866f344 305 tagNX/source/lib/armv8/instructions/op100x/move_wide_immediate/movz.hpp
+0c64c296 525 tagNX/source/lib/armv8/instructions/op100x/pc_rel_addressing/adr.hpp
+b48825b1 534 tagNX/source/lib/armv8/instructions/op100x/pc_rel_addressing/adrp.hpp
+c39f8dde 751 tagNX/source/lib/armv8/instructions/op100x/pc_rel_addressing/base.hpp
+19aa30f7 460 tagNX/source/lib/armv8/instructions/op101x/base.hpp
+4fbef34a 484 tagNX/source/lib/armv8/instructions/op101x/hints/base.hpp
+ea8ac6ac 368 tagNX/source/lib/armv8/instructions/op101x/hints/nop.hpp
+007a9d43 532 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_immediate/b.hpp
+1aecd00a 552 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_immediate/base.hpp
+ae38b4b3 549 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_immediate/bl.hpp
+b5ce5851 636 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_register/base.hpp
+6de22431 864 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_register/br.hpp
+2cad693f 873 tagNX/source/lib/armv8/instructions/op101x/unconditional_branch_register/ret.hpp
+3fe2db90 502 tagNX/source/lib/armv8/instructions/opx101/base.hpp
+9096f595 736 tagNX/source/lib/armv8/instructions/opx101/logical_shifted_register/base.hpp
+36e855b4 801 tagNX/source/lib/armv8/instructions/opx101/logical_shifted_register/mov_register.hpp
+7c40b842 2769 tagNX/source/lib/armv8/instructions/opx101/logical_shifted_register/orr_shifted_register.hpp
+4348d683 600 tagNX/source/lib/armv8/instructions/opx1x0/base.hpp
+e1d45b2d 754 tagNX/source/lib/armv8/instructions/opx1x0/load_register_literal/base.hpp
+25fc465d 997 tagNX/source/lib/armv8/instructions/opx1x0/load_register_literal/ldr_literal.hpp
+c95199f9 998 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_offset/base.hpp
+788ffa67 3297 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_offset/ldr_register_offset.hpp
+cb3fad0c 3313 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_offset/str_register_offset.hpp
+c9d44d80 1101 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unscaled_immediate/base.hpp
+fe2d003b 2171 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unscaled_immediate/ldur_unscaled_immediate.hpp
+a32a578a 2173 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unscaled_immediate/stur_unscaled_immediate.hpp
+84b6dc63 932 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unsigned_immediate/base.hpp
+f4a78c6c 2103 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unsigned_immediate/ldr_register_immediate.hpp
+f72f30ab 2102 tagNX/source/lib/armv8/instructions/opx1x0/load_store_register_unsigned_immediate/str_register_immediate.hpp
+2661dc61 1367 tagNX/source/lib/armv8/register.hpp
+83689f58 823 tagNX/source/lib/diag/abort.hpp
+b28971b6 6953 tagNX/source/lib/diag/assert.cpp
+8f75be26 5843 tagNX/source/lib/diag/assert.hpp
+5dcfc823 777 tagNX/source/lib/diag/log_types.hpp
+9d58c40f 4180 tagNX/source/lib/diag/reboot_to_payload.cpp
+b54637e3 111 tagNX/source/lib/diag/reboot_to_payload.hpp
+8ac6e250 2434 tagNX/source/lib/hook/base.hpp
+2bf87520 1698 tagNX/source/lib/hook/class.hpp
+c040a6ab 1036 tagNX/source/lib/hook/deprecated.hpp
+715f38d5 776 tagNX/source/lib/hook/inline.hpp
+a7450f32 30135 tagNX/source/lib/hook/nx64/hook_impl.cpp
+562aa18d 280 tagNX/source/lib/hook/nx64/impl.hpp
+c3bf8d7e 3539 tagNX/source/lib/hook/nx64/inline_asm.s
+fe2c51c1 3528 tagNX/source/lib/hook/nx64/inline_impl.cpp
+02022a78 8497 tagNX/source/lib/hook/nx64/inline_impl.hpp
+1e20d68f 1178 tagNX/source/lib/hook/replace.hpp
+f9183505 3035 tagNX/source/lib/hook/trampoline.hpp
+77c09e85 2452 tagNX/source/lib/init/crt0.s
+00000000 0 tagNX/source/lib/init/header.s
+8ad0cdca 2690 tagNX/source/lib/init/init.cpp
+17d8e931 967 tagNX/source/lib/libsetting.hpp
+26cf73c8 145 tagNX/source/lib/log/ilogger.hpp
+bf09ab1d 2264 tagNX/source/lib/log/logger_mgr.hpp
+e1b95ae4 193 tagNX/source/lib/log/svc_logger.cpp
+73d5da94 250 tagNX/source/lib/log/svc_logger.hpp
+0a071bec 411 tagNX/source/lib/module.cpp
+96319ecd 401 tagNX/source/lib/nx/abort.h
+ba03b7e5 1577 tagNX/source/lib/nx/arm/cache.h
+dc2a49cd 1303 tagNX/source/lib/nx/arm/cache.s
+0230c565 4801 tagNX/source/lib/nx/arm/thread_context.h
+a722dab2 395 tagNX/source/lib/nx/arm/tls.h
+e981f293 43998 tagNX/source/lib/nx/kernel/svc.h
+ce2a75dd 8193 tagNX/source/lib/nx/kernel/svc.s
+6a1a9ebf 8600 tagNX/source/lib/nx/kernel/virtmem.c
+3524e39b 2906 tagNX/source/lib/nx/kernel/virtmem.h
+c9fbd840 254 tagNX/source/lib/nx/nx.h
+dc084bf9 6705 tagNX/source/lib/nx/result.h
+94d609d4 4020 tagNX/source/lib/nx/smc.c
+c0aa0abb 1805 tagNX/source/lib/nx/smc.h
+ec7c2d44 1708 tagNX/source/lib/nx/types.h
+c5ed266e 1329 tagNX/source/lib/patch/code_patcher.hpp
+0b0b2c53 1663 tagNX/source/lib/patch/patcher_impl.hpp
+8cd92913 1716 tagNX/source/lib/patch/random_access_patcher.hpp
+903e08ca 2295 tagNX/source/lib/patch/stream_patcher.hpp
+b6007408 1141 tagNX/source/lib/reloc/reloc.cpp
+55014688 443 tagNX/source/lib/reloc/reloc.hpp
+484e78f0 5182 tagNX/source/lib/reloc/table/lookup.cpp
+b4c4fac4 996 tagNX/source/lib/reloc/table/lookup.hpp
+7169a095 1649 tagNX/source/lib/reloc/table/lookup_entry.hpp
+5450f819 3959 tagNX/source/lib/reloc/table/table_gen.hpp
+3313f1b1 2375 tagNX/source/lib/result.hpp
+a98d22b4 226 tagNX/source/lib/util/aligned_storage.hpp
+eacd6d4f 2128 tagNX/source/lib/util/crc32.hpp
+247ad572 3026 tagNX/source/lib/util/func_ptrs.hpp
+f0d179a1 1989 tagNX/source/lib/util/math/bitset.hpp
+4af6d6b0 427 tagNX/source/lib/util/math/sign_extend.hpp
+7b9ba2cd 551 tagNX/source/lib/util/module_index.hpp
+bf554f68 487 tagNX/source/lib/util/modules.hpp
+0dd204aa 3304 tagNX/source/lib/util/murmur3.hpp
+a7b699ec 3539 tagNX/source/lib/util/ptr_path.hpp
+555e7127 249 tagNX/source/lib/util/random.cpp
+3dfdd0b3 160 tagNX/source/lib/util/random.hpp
+5c271c8c 3516 tagNX/source/lib/util/stack_trace.hpp
+8552a1ec 331 tagNX/source/lib/util/strings.hpp
+b98efc08 2891 tagNX/source/lib/util/sys/cur_proc_handle.cpp
+b72984b4 97 tagNX/source/lib/util/sys/cur_proc_handle.hpp
+26ede826 1273 tagNX/source/lib/util/sys/jit.hpp
+15285c52 10371 tagNX/source/lib/util/sys/mem_layout.cpp
+5a368ed8 5210 tagNX/source/lib/util/sys/mem_layout.hpp
+bd514903 3796 tagNX/source/lib/util/sys/rw_pages.cpp
+1bc684f8 3195 tagNX/source/lib/util/sys/rw_pages.hpp
+8bf3e108 1162 tagNX/source/lib/util/sys/soc.hpp
+91c5721c 2706 tagNX/source/lib/util/type_traits.hpp
+36507a6f 2180 tagNX/source/lib/util/typed_storage.hpp
+04b0ca61 438 tagNX/source/lib/util/version.cpp
+b5167491 240 tagNX/source/lib/util/version.hpp
+f3364db8 211 tagNX/source/nn.hpp
+b27d8cb3 139 tagNX/source/nn/fs.hpp
+73fbe849 1876 tagNX/source/nn/fs/fs_directories.hpp
+19ed6239 2994 tagNX/source/nn/fs/fs_files.hpp
+7c708245 214 tagNX/source/nn/fs/fs_mount.hpp
+b267df61 1825 tagNX/source/nn/fs/fs_types.hpp
+01f21b1c 175 tagNX/source/nn/nn_common.hpp
+914af9f0 148 tagNX/source/nn/nnmusl.hpp
+5dfe457f 686 tagNX/source/nn/os.hpp
+604ed965 1685 tagNX/source/nn/os/impl/os_internal_condition_variable.hpp
+36b79f67 1284 tagNX/source/nn/os/impl/os_internal_condition_variable_impl.os.horizon.hpp
+bb0b2298 2158 tagNX/source/nn/os/impl/os_internal_critical_section.hpp
+7cf8a7d6 1750 tagNX/source/nn/os/impl/os_internal_critical_section_impl.os.horizon.hpp
+4adea4dc 1878 tagNX/source/nn/os/impl/os_resource_manager.hpp
+df465b0e 1855 tagNX/source/nn/os/impl/os_tick_manager_impl.hpp
+4ae40c96 2378 tagNX/source/nn/os/impl/os_tick_manager_impl.os.horizon.hpp
+88fc65a3 2124 tagNX/source/nn/os/impl/os_timeout_helper.hpp
+12e93f67 1002 tagNX/source/nn/os/impl/os_timeout_helper_impl.os.horizon.hpp
+d94db381 791 tagNX/source/nn/os/os_condition_variable_common.hpp
+39c176aa 1224 tagNX/source/nn/os/os_event_api.hpp
+3f7c01d3 784 tagNX/source/nn/os/os_event_common.hpp
+3e10443f 1366 tagNX/source/nn/os/os_event_types.hpp
+521b6010 1026 tagNX/source/nn/os/os_mutex_api.hpp
+ed81f108 956 tagNX/source/nn/os/os_mutex_common.hpp
+1b8613ff 1112 tagNX/source/nn/os/os_mutex_type.hpp
+45f3601c 2408 tagNX/source/nn/os/os_thread_api.hpp
+7e00fe03 1448 tagNX/source/nn/os/os_thread_common.hpp
+951ffbce 1959 tagNX/source/nn/os/os_thread_type.hpp
+512c84af 2445 tagNX/source/nn/os/os_tick.hpp
+60286ec8 703 tagNX/source/nn/os/os_types.hpp
+8210b8be 47 tagNX/source/nn/time.hpp
+768fb1c6 7180 tagNX/source/nn/time/time_timespan.hpp
+5e0043b4 244 tagNX/source/nn/util/util_aligned_storage.hpp
+b4760856 2190 tagNX/source/nn/util/util_typed_storage.hpp
+d9cf9da7 78800 tagNX/source/program/cJSON/cJSON.c
+5740eee9 16193 tagNX/source/program/cJSON/cJSON.h
+77587f5b 40729 tagNX/source/program/cJSON/cJSON_Utils.c
+b542da1d 3938 tagNX/source/program/cJSON/cJSON_Utils.h
+89f9e5df 5346 tagNX/source/program/Common/Common.cpp
+c298b5c9 713 tagNX/source/program/Common/Common.hpp
+72e295d3 1655 tagNX/source/program/Common/Dialog.cpp
+2375b9e7 92 tagNX/source/program/Common/Dialog.hpp
+49495d2f 4225 tagNX/source/program/Common/PiggybackCURL.cpp
+8780c78d 1694 tagNX/source/program/Common/PiggybackCURL.hpp
+16494732 2715 tagNX/source/program/Common/SignatureScan.cpp
+15068246 236 tagNX/source/program/Common/SignatureScan.hpp
+5c033fdc 63 tagNX/source/program/EDIT_ME_IF_BUILDING.hpp
+c7dd5dcb 14149 tagNX/source/program/EOS/EOS.cpp
+471d9ba2 3880 tagNX/source/program/EOS/EOS.hpp
+1f58f367 154 tagNX/source/program/loggers.hpp
+ed084b21 636 tagNX/source/program/main.cpp
+bbb3f56c 1495 tagNX/source/program/offsets.hpp
+c5619360 777 tagNX/source/program/setting.hpp
+fb5e125b 1056 tagNX/source/program/TitleSpecific/AmongUs/AmongUs.cpp
+34252529 156 tagNX/source/program/TitleSpecific/AmongUs/AmongUs.hpp
+1c8a62e6 1379 tagNX/source/program/TitleSpecific/Dauntless/Dauntless.cpp
+dc8b88cf 158 tagNX/source/program/TitleSpecific/Dauntless/Dauntless.hpp
+b26c1d47 2594 tagNX/source/program/TitleSpecific/FallGuys/FallGuys.cpp
+ae9b8201 157 tagNX/source/program/TitleSpecific/FallGuys/FallGuys.hpp
+25b972af 1406 tagNX/source/program/TitleSpecific/Minecraft/Minecraft.cpp
+e3a4aede 164 tagNX/source/program/TitleSpecific/Minecraft/Minecraft.hpp
+4776e93e 1618 tagNX/source/program/TitleSpecific/TitleSpecific.hpp
+7e54a391 874 tagNX/source/program/version.hpp
+b6b35eaf 1256 tagNX/source/rtld.hpp
+24515661 1192 tagNX/source/rtld/dl_trampoline.s
+0aa11b43 1540 tagNX/source/rtld/ld.cpp
+7c3067b6 718 tagNX/source/rtld/LICENSE.txt
+82080108 365 tagNX/source/rtld/ModuleHeader.hpp
+16984c7b 1451 tagNX/source/rtld/ModuleList.hpp
+2fa419f1 12008 tagNX/source/rtld/ModuleObject.cpp
+2c334a30 2049 tagNX/source/rtld/ModuleObject.hpp
+c763c4b0 3427 tagNX/source/rtld/relocation.cpp
+3d22e0a5 268 tagNX/source/rtld/utils.cpp
+8106f60c 148 tagNX/source/rtld/utils.hpp
+31b42294 2077 tagNX/source/types.h
+0b4711da 2306 tegraexplorer/scripts/DowngradeFix.te

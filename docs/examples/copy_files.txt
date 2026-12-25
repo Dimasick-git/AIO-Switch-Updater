@@ -1,0 +1,1 @@
+/bootloader/update.bin|/bootloader/payloads/hekate.bin

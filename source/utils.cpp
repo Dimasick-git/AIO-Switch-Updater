@@ -1,273 +1,97 @@
 #include "utils.hpp"
 
-#include <switch.h>
-
-#include <chrono>
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <thread>
 
 #include "current_cfw.hpp"
 #include "download.hpp"
 #include "extract.hpp"
 #include "fs.hpp"
-#include "main_frame.hpp"
 #include "progress_event.hpp"
 #include "reboot_payload.h"
-#include "unistd.h"
-
-namespace i18n = brls::i18n;
-using namespace i18n::literals;
 
 namespace util {
 
+    const char* archivePath(contentType type)
+    {
+        switch (type) {
+            case contentType::custom: return CUSTOM_FILENAME;
+            case contentType::cheats: return CHEATS_FILENAME;
+            case contentType::fw: return FIRMWARE_FILENAME;
+            case contentType::app: return APP_FILENAME;
+            case contentType::bootloaders: return BOOTLOADER_FILENAME;
+            case contentType::ams_cfw: return AMS_FILENAME;
+            default: return "";
+        }
+    }
+
     bool isArchive(const std::string& path)
     {
-        if (std::filesystem::exists(path)) {
-            std::ifstream is(path, std::ifstream::binary);
-            char zip_signature[4] = {0x50, 0x4B, 0x03, 0x04};  // zip signature header PK\3\4
-            char signature[4];
-            is.read(signature, 4);
-            if (is.good() && std::equal(std::begin(signature), std::end(signature), std::begin(zip_signature), std::end(zip_signature))) {
-                return true;
-            }
-        }
-        return false;
+        char mark[4] = {};
+        FILE* f = std::fopen(path.c_str(), "rb");
+        if (!f) return false;
+        const bool ok = std::fread(mark, 1, sizeof mark, f) == sizeof mark && !std::memcmp(mark, "PK\3\4", sizeof mark);
+        std::fclose(f);
+        return ok;
     }
 
     void downloadArchive(const std::string& url, contentType type)
     {
-        long status_code;
-        downloadArchive(url, type, status_code);
-    }
-
-    void downloadArchive(const std::string& url, contentType type, long& status_code)
-    {
         fs::createTree(DOWNLOAD_PATH);
-        switch (type) {
-            case contentType::custom:
-                status_code = download::downloadFile(url, CUSTOM_FILENAME, OFF);
-                break;
-            case contentType::cheats:
-                status_code = download::downloadFile(url, CHEATS_FILENAME, OFF);
-                break;
-            case contentType::fw:
-                status_code = download::downloadFile(url, FIRMWARE_FILENAME, OFF);
-                break;
-            case contentType::app:
-                status_code = download::downloadFile(url, APP_FILENAME, OFF);
-                break;
-            case contentType::bootloaders:
-                status_code = download::downloadFile(url, BOOTLOADER_FILENAME, OFF);
-                break;
-            case contentType::ams_cfw:
-                status_code = download::downloadFile(url, AMS_FILENAME, OFF);
-                break;
-            default:
-                break;
-        }
-        ProgressEvent::instance().setStatusCode(status_code);
+        ProgressEvent::instance().setStatusCode(download::downloadFile(url, archivePath(type)));
     }
 
-    void showDialogBoxInfo(const std::string& text)
+    void extractArchive(contentType type, bool keep)
     {
-        brls::Dialog* dialog;
-        dialog = new brls::Dialog(text);
-        brls::GenericEvent::Callback callback = [dialog](brls::View* view) {
-            dialog->close();
-        };
-        dialog->addButton("menus/common/ok"_i18n, callback);
-        dialog->setCancelable(true);
-        dialog->open();
-    }
-
-    int showDialogBoxBlocking(const std::string& text, const std::string& opt)
-    {
-        int result = -1;
-        brls::Dialog* dialog = new brls::Dialog(text);
-        brls::GenericEvent::Callback callback = [dialog, &result](brls::View* view) {
-            result = 0;
-            dialog->close();
-        };
-        dialog->addButton(opt, callback);
-        dialog->setCancelable(false);
-        dialog->open();
-        while (result == -1) {
-            std::this_thread::sleep_for(std::chrono::microseconds(10));
-        }
-        std::this_thread::sleep_for(std::chrono::microseconds(800000));
-        return result;
-    }
-
-    int showDialogBoxBlocking(const std::string& text, const std::string& opt1, const std::string& opt2)
-    {
-        int result = -1;
-        brls::Dialog* dialog = new brls::Dialog(text);
-        brls::GenericEvent::Callback callback1 = [dialog, &result](brls::View* view) {
-            result = 0;
-            dialog->close();
-        };
-        brls::GenericEvent::Callback callback2 = [dialog, &result](brls::View* view) {
-            result = 1;
-            dialog->close();
-        };
-        dialog->addButton(opt1, callback1);
-        dialog->addButton(opt2, callback2);
-        dialog->setCancelable(false);
-        dialog->open();
-        while (result == -1) {
-            std::this_thread::sleep_for(std::chrono::microseconds(10));
-        }
-        std::this_thread::sleep_for(std::chrono::microseconds(800000));
-        return result;
-    }
-
-    void crashIfNotArchive(contentType type)
-    {
-        std::string filename;
-        switch (type) {
-            case contentType::custom:
-                filename = CUSTOM_FILENAME;
-                break;
-            case contentType::cheats:
-                filename = CHEATS_FILENAME;
-                break;
-            case contentType::fw:
-                filename = FIRMWARE_FILENAME;
-                break;
-            case contentType::app:
-                filename = APP_FILENAME;
-                break;
-            case contentType::bootloaders:
-                filename = BOOTLOADER_FILENAME;
-                break;
-            case contentType::ams_cfw:
-                filename = AMS_FILENAME;
-                break;
-            default:
-                return;
-        }
-        if (!isArchive(filename)) {
+        const std::string archive = archivePath(type);
+        if (!isArchive(archive)) {
             ProgressEvent::instance().setStatusCode(406);
-            ProgressEvent::instance().setStep(ProgressEvent::instance().getMax());
-        }
-    }
-
-    void extractArchive(contentType type, const std::string& version)
-    {
-        chdir(ROOT_PATH);
-        crashIfNotArchive(type);
-        // If the downloaded file isn't a real archive, crashIfNotArchive set
-        // status 406 already — stop here so we don't try to unzip garbage and
-        // so WorkerPage still reports that failure.
-        if (ProgressEvent::instance().getStatusCode() == 406)
             return;
-
-        bool extractionSuccessful = true;
-        switch (type) {
-            case contentType::cheats: {
-                std::vector<std::string> titles = extract::getInstalledTitlesNs();
-                titles = extract::excludeTitles(CHEATS_EXCLUDE, titles);
-                extract::extractCheats(CHEATS_FILENAME, titles, CurrentCfw::running_cfw, version);
-                break;
-            }
-            case contentType::fw:
-                fs::removeDir(FIRMWARE_PATH);
-                fs::createTree(FIRMWARE_PATH);
-                extractionSuccessful = extract::extract(FIRMWARE_FILENAME, FIRMWARE_PATH);
-                break;
-            case contentType::app:
-                // The Ryazhenka_AIO.zip is laid out as switch/aio-switch-updater/
-                // aio-switch-updater.nro, so it must be unzipped at the SD ROOT
-                // to overwrite the running .nro at NRO_PATH. The old code
-                // extracted into CONFIG_PATH, so the new build landed at
-                // /config/.../switch/... and the actual app was never replaced —
-                // that's why "version was the same, nothing updated".
-                extractionSuccessful = extract::extract(APP_FILENAME, ROOT_PATH);
-                if (extractionSuccessful)
-                    fs::copyFile(ROMFS_FORWARDER, FORWARDER_PATH);
-                break;
-            case contentType::custom: {
-                int preserveInis = showDialogBoxBlocking("menus/utils/overwrite_inis"_i18n, "menus/common/yes"_i18n, "menus/common/no"_i18n);
-                extractionSuccessful = extract::extract(CUSTOM_FILENAME, ROOT_PATH, preserveInis);
-                break;
-            }
-            case contentType::bootloaders: {
-                int preserveInis = showDialogBoxBlocking("menus/utils/overwrite_inis"_i18n, "menus/common/yes"_i18n, "menus/common/no"_i18n);
-                extractionSuccessful = extract::extract(BOOTLOADER_FILENAME, ROOT_PATH, preserveInis);
-                break;
-            }
-            case contentType::ams_cfw: {
-                int preserveInis = showDialogBoxBlocking("menus/utils/overwrite_inis"_i18n, "menus/common/yes"_i18n, "menus/common/no"_i18n);
-                int deleteContents = showDialogBoxBlocking("menus/ams_update/delete_sysmodules_flags"_i18n, "menus/common/no"_i18n, "menus/common/yes"_i18n);
-                if (deleteContents == 1)
-                    removeSysmodulesFlags(AMS_CONTENTS);
-                extractionSuccessful = extract::extract(AMS_FILENAME, ROOT_PATH, preserveInis);
-                break;
-            }
-            default:
-                break;
         }
-        if (!extractionSuccessful)
+        if (type == contentType::app) {
+            romfsExit();    // it keeps the running .nro open
+            extract::updateApplication(archive);
+            romfsInit();
+        } else if (type == contentType::fw) {
+            extractFirmware(archive);
+        } else {
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(archive, ec);
+            if (extract::extract(archive, {.root = ROOT_PATH, .id = archive + " " + std::to_string(size), .keep = keep})) fs::copyFiles(COPY_FILES_TXT);
+        }
+    }
+
+    void extractFirmware(const std::string& archive)
+    {
+        if (!isArchive(archive)) {
+            ProgressEvent::instance().setStatusCode(406);
             return;
-
-        if (type == contentType::ams_cfw || type == contentType::bootloaders || type == contentType::custom)
-            fs::copyFiles(COPY_FILES_TXT);
-
-        // Extraction finished OK. Mark the stage as a success — WorkerPage
-        // treats statusCode 0 as a failure (the fork rule that flags real
-        // download errors), and reset() leaves it 0 at the start of every
-        // stage. extract*/extractCheats only ever set progress steps, never a
-        // status, so without this the EXTRACT stage always ended at 0 and
-        // popped a bogus "server unavailable / timeout" right AFTER a perfectly
-        // good download — the bug the user kept hitting on cheats and installs.
-        ProgressEvent::instance().setStatusCode(200);
-    }
-
-    std::string formatListItemTitle(const std::string& str, size_t maxScore)
-    {
-        size_t score = 0;
-        for (size_t i = 0; i < str.length(); i++) {
-            score += std::isupper(str[i]) ? 4 : 3;
-            if (score > maxScore) {
-                return str.substr(0, i - 1) + "\u2026";
-            }
         }
-        return str;
-    }
-
-    std::string formatApplicationId(u64 ApplicationId)
-    {
-        return fmt::format("{:016X}", ApplicationId);
+        fs::removeDir(FIRMWARE_PATH);    // Daybreak takes the whole folder: nothing of another version may stay there, nor half of this one
+        fs::createTree(FIRMWARE_PATH);
+        if (!extract::extract(archive, {.root = FIRMWARE_PATH, .id = {}, .keep = false})) fs::removeDir(FIRMWARE_PATH);
     }
 
     std::vector<std::string> fetchPayloads()
     {
-        std::vector<std::string> payloadPaths;
-        payloadPaths.push_back(ROOT_PATH);
-        if (std::filesystem::exists(PAYLOAD_PATH)) payloadPaths.push_back(PAYLOAD_PATH);
-        if (std::filesystem::exists(AMS_PATH)) payloadPaths.push_back(AMS_PATH);
-        if (std::filesystem::exists(REINX_PATH)) payloadPaths.push_back(REINX_PATH);
-        if (std::filesystem::exists(BOOTLOADER_PATH)) payloadPaths.push_back(BOOTLOADER_PATH);
-        if (std::filesystem::exists(BOOTLOADER_PL_PATH)) payloadPaths.push_back(BOOTLOADER_PL_PATH);
-        if (std::filesystem::exists(SXOS_PATH)) payloadPaths.push_back(SXOS_PATH);
-        if (std::filesystem::exists(ROMFS_PATH)) payloadPaths.push_back(ROMFS_PATH);
-        std::vector<std::string> res;
-        for (const auto& path : payloadPaths) {
-            for (const auto& entry : std::filesystem::directory_iterator(path)) {
-                if (entry.path().extension().string() == ".bin") {
-                    if (entry.path().string() != FUSEE_SECONDARY && entry.path().string() != FUSEE_MTC)
-                        res.push_back(entry.path().string().c_str());
-                }
+        std::vector<std::string> found;
+        for (const char* folder : {ROOT_PATH, PAYLOAD_PATH, BOOTLOADER_PATH, BOOTLOADER_PL_PATH, AMS_PATH, REINX_PATH, SXOS_PATH}) {
+            std::error_code ec;
+            for (std::filesystem::directory_iterator i(folder, ec), end; !ec && i != end; i.increment(ec)) {
+                const std::string path = i->path().string();
+                if (path.ends_with(".bin") && path != FUSEE_SECONDARY && path != FUSEE_MTC) found.push_back(path);
             }
         }
-        return res;
+        return found;
     }
 
     void shutDown(bool reboot)
     {
-        spsmInitialize();
+        if (R_FAILED(spsmInitialize())) return;
         spsmShutdown(reboot);
+        spsmExit();
     }
 
     void rebootToPayload(const std::string& path)
@@ -275,208 +99,50 @@ namespace util {
         reboot_to_payload(path.c_str(), CurrentCfw::running_cfw != CFW::ams);
     }
 
-    std::string getLatestTag(const std::string& url)
-    {
-        nlohmann::ordered_json tag;
-        download::getRequest(url, tag, {"accept: application/vnd.github.v3+json"});
-        if (tag.find("tag_name") != tag.end())
-            return tag["tag_name"];
-        else
-            return "";
-    }
-
-    std::string downloadFileToString(const std::string& url)
-    {
-        std::vector<uint8_t> bytes;
-        download::downloadFile(url, bytes);
-        std::string str(bytes.begin(), bytes.end());
-        return str;
-    }
-
-    std::string getCheatsVersion()
-    {
-        std::string res = util::downloadFileToString(CHEATS_URL_VERSION);
-        /* if (res == "" && isArchive(CHEATS_FILENAME)) {
-            res = "offline";
-        } */
-        return res;
-    }
-
-    void saveToFile(const std::string& text, const std::string& path)
-    {
-        std::ofstream file(path);
-        file << text << std::endl;
-    }
-
-    std::string readFile(const std::string& path)
-    {
-        std::string text = "";
-        std::ifstream file(path);
-        if (file.good()) {
-            file >> text;
-        }
-        return text;
-    }
-
     std::string getAppPath()
     {
+        // «sdmc:/switch/…/aio-switch-updater.nro», possibly in quotes.
         if (envHasArgv()) {
-            std::smatch match;
-            std::string argv = (char*)envGetArgv();
-            if (std::regex_match(argv, match, std::regex(NRO_PATH_REGEX))) {
-                if (match.size() >= 2) {
-                    return match[1].str();
-                }
-            }
+            const std::string argv = static_cast<const char*>(envGetArgv());
+            const size_t end = argv.find("aio-switch-updater.nro"), begin = argv.find("/switch/");
+            if (begin != std::string::npos && end != std::string::npos && begin < end) return argv.substr(begin, end + 22 - begin);
         }
         return NRO_PATH;
     }
 
-    void restartApp()
-    {
-        std::string path = "sdmc:" + getAppPath();
-        std::string argv = "\"" + path + "\"";
-        envSetNextLoad(path.c_str(), argv.c_str());
-        romfsExit();
-        brls::Application::quit();
-    }
-
     bool isErista()
     {
-        SetSysProductModel model;
+        SetSysProductModel model = SetSysProductModel_Invalid;
         setsysGetProductModel(&model);
-        return (model == SetSysProductModel_Nx || model == SetSysProductModel_Copper);
-    }
-
-    void removeSysmodulesFlags(const std::string& directory)
-    {
-        for (const auto& e : std::filesystem::recursive_directory_iterator(directory)) {
-            if (e.path().string().find("boot2.flag") != std::string::npos) {
-                std::filesystem::remove(e.path());
-            }
-        }
-    }
-
-    std::string lowerCase(const std::string& str)
-    {
-        std::string res = str;
-        std::for_each(res.begin(), res.end(), [](char& c) {
-            c = std::tolower(c);
-        });
-        return res;
-    }
-
-    std::string upperCase(const std::string& str)
-    {
-        std::string res = str;
-        std::for_each(res.begin(), res.end(), [](char& c) {
-            c = std::toupper(c);
-        });
-        return res;
-    }
-
-    std::string getErrorMessage(long status_code)
-    {
-        std::string res;
-        switch (status_code) {
-            case 0:
-            case 408:
-                // libcurl never received a usable HTTP status — DNS failure,
-                // refused connection or a timeout. downloadFile() reports these
-                // as 408 (0 now means "no network in this stage" = success).
-                res = "menus/errors/timeout_zero"_i18n;
-                break;
-            case 404:
-                res = "menus/errors/http_not_found"_i18n;
-                break;
-            case 403:
-            case 406:
-                res = fmt::format("menus/errors/http_forbidden"_i18n, status_code);
-                break;
-            case 500:
-                res = fmt::format("{0:}: Internal Server Error", status_code);
-                break;
-            case 503:
-                res = fmt::format("{0:}: Service Temporarily Unavailable", status_code);
-                break;
-            default:
-                if (status_code >= 400 && status_code < 600)
-                    res = fmt::format("menus/errors/http_generic"_i18n, status_code);
-                else
-                    res = fmt::format("error: {0:}", status_code);
-                break;
-        }
-        return res;
+        return model == SetSysProductModel_Nx || model == SetSysProductModel_Copper;
     }
 
     bool isApplet()
     {
-        AppletType at = appletGetAppletType();
-        return at != AppletType_Application && at != AppletType_SystemApplication;
-    }
-
-    std::set<std::string> getExistingCheatsTids()
-    {
-        std::string path = getContentsPath();
-        std::set<std::string> res;
-        for (const auto& entry : std::filesystem::directory_iterator(path)) {
-            std::string cheatsPath = entry.path().string() + "/cheats";
-            if (std::filesystem::exists(cheatsPath)) {
-                res.insert(util::upperCase(cheatsPath.substr(cheatsPath.length() - 7 - 16, 16)));
-            }
-        }
-        return res;
+        const AppletType type = appletGetAppletType();
+        return type != AppletType_Application && type != AppletType_SystemApplication;
     }
 
     std::string getContentsPath()
     {
-        std::string path;
         switch (CurrentCfw::running_cfw) {
-            case CFW::ams:
-                path = std::string(AMS_PATH) + std::string(CONTENTS_PATH);
-                break;
-            case CFW::rnx:
-                path = std::string(REINX_PATH) + std::string(CONTENTS_PATH);
-                break;
-            case CFW::sxos:
-                path = std::string(SXOS_PATH) + std::string(TITLES_PATH);
-                break;
+            case CFW::rnx: return REINX_CONTENTS;
+            case CFW::sxos: return SXOS_TITLES;
+            default: return AMS_CONTENTS;
         }
-        return path;
     }
 
-    bool getBoolValue(const nlohmann::ordered_json& jsonFile, const std::string& key)
+    bool openWebBrowser(const std::string& url)
     {
-        return (jsonFile.find(key) != jsonFile.end()) ? jsonFile.at(key).get<bool>() : false;
-    }
-
-    const nlohmann::ordered_json getValueFromKey(const nlohmann::ordered_json& jsonFile, const std::string& key)
-    {
-        return (jsonFile.find(key) != jsonFile.end()) ? jsonFile.at(key) : nlohmann::ordered_json::object();
-    }
-
-    int openWebBrowser(const std::string url)
-    {
-        Result rc = 0;
-        int at = appletGetAppletType();
-        if (at == AppletType_Application) {  // Running as a title
-            WebCommonConfig conf;
-            WebCommonReply out;
-            rc = webPageCreate(&conf, url.c_str());
-            if (R_FAILED(rc))
-                return rc;
-            webConfigSetJsExtension(&conf, true);
-            webConfigSetPageCache(&conf, true);
-            webConfigSetBootLoadingIcon(&conf, true);
-            webConfigSetWhitelist(&conf, ".*");
-            rc = webConfigShow(&conf, &out);
-            if (R_FAILED(rc))
-                return rc;
-        }
-        else {  // Running under applet
-            showDialogBoxInfo("menus/utils/applet_webbrowser"_i18n);
-        }
-        return rc;
+        if (isApplet()) return false;
+        WebCommonConfig conf;
+        WebCommonReply out;
+        if (R_FAILED(webPageCreate(&conf, url.c_str()))) return false;
+        webConfigSetJsExtension(&conf, true);
+        webConfigSetPageCache(&conf, true);
+        webConfigSetBootLoadingIcon(&conf, true);
+        webConfigSetWhitelist(&conf, ".*");
+        return R_SUCCEEDED(webConfigShow(&conf, &out));
     }
 
 }  // namespace util
