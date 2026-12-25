@@ -86,7 +86,7 @@ public:
 };
 
 /* ---- the real card (ryz_errand.cpp) ---- */
-Card Files();
+Card Files(std::size_t most = 4096);          ///< a longer file is not one of ours
 double Clock();                               ///< seconds, for the errands
 std::uint64_t Serial();                       ///< a number no question had
 void Forget(const char *name);                ///< worker: takes the question back — the HOME menu stops and removes what is not whole

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <ctime>
+#include <mutex>
 #include <sys/stat.h>
 #ifdef RYZ_HOST
 #include <direct.h>
@@ -22,17 +23,17 @@ namespace {
 std::string On(const std::string &name) { return std::string("sdmc:") + kJobs + name; }
 }
 
-Card Files() {
+Card Files(std::size_t most) {
     return {
-        [](const std::string &n, std::string &s) {
+        [most](const std::string &n, std::string &s) {
             const std::string p = rel::load::Path(On(n));
             for (int i = 0; i < 4; i++) {     /* the other side writes it just now: once more */
                 if (FILE *f = (fopen)(p.c_str(), "rb")) {
-                    char b[4096];
-                    const size_t k = fread(b, 1, sizeof(b), f);
+                    s.resize(most);
+                    const size_t k = fread(s.data(), 1, most, f);
                     fclose(f);
-                    s.assign(b, k);
-                    return k > 0 && k < sizeof(b);
+                    s.resize(k);
+                    return k > 0 && k < most;
                 }
                 if (errno == ENOENT) break;
                 svcSleepThread(15000000);
@@ -46,7 +47,9 @@ Card Files() {
 }
 double Clock() { return armTicksToNs(armGetSystemTick()) / 1e9; }
 std::uint64_t Serial() {
+    static std::mutex mx;                     /* more than one thread asks */
     static std::uint64_t last;
+    std::lock_guard<std::mutex> l(mx);
     return last = std::max<std::uint64_t>(last + 1, (std::uint64_t)time(nullptr) * 1000);
 }
 void Forget(const char *name) {
@@ -73,6 +76,9 @@ std::string Why(const std::string &w, int code, std::uint64_t need) {
     if (w == "room") return F(T("На карте мало места: нужно ещё %s", "Not enough space on the card: %s more needed", "Zu wenig Platz auf der Karte: %s fehlen", "Espace insuffisant sur la carte : il manque %s", "Falta espacio en la tarjeta: %s más", "Spazio insufficiente sulla scheda: mancano %s"), kit::Size(need).c_str());
     if (w == "sum") return T("Архив приходит испорченным: сумма не сходится", "The archive arrives damaged: its checksum doesn't match", "Das Archiv kommt beschädigt an: Prüfsumme falsch", "L'archive arrive endommagée : somme incorrecte", "El archivo llega dañado: la suma no coincide", "L'archivio arriva danneggiato: somma errata");
     if (w == "card") return T("Не удалось записать на карту", "Couldn't write to the card", "Schreiben auf die Karte fehlgeschlagen", "Écriture sur la carte impossible", "No se pudo escribir en la tarjeta", "Impossibile scrivere sulla scheda");
+    if (w == "zip") return T("Архив повреждён или это не архив", "The archive is damaged or it is not an archive", "Das Archiv ist beschädigt oder keines", "L'archive est endommagée ou n'en est pas une", "El archivo está dañado o no es un archivo comprimido", "L'archivio è danneggiato o non è un archivio");
+    if (w == "none") return T("В последнем выпуске нет нужного файла", "The latest release doesn't have the needed file", "Die neueste Version enthält die benötigte Datei nicht", "La dernière version ne contient pas le fichier nécessaire", "La última versión no tiene el archivo necesario", "L'ultima versione non contiene il file necessario");
+    if (w == "busy") return T("Его файлы заняты. Перезагрузите консоль и обновите ещё раз.", "Its files are in use. Restart the console and update again.", "Seine Dateien sind in Benutzung. Starte die Konsole neu und aktualisiere erneut.", "Ses fichiers sont utilisés. Redémarrez la console et recommencez.", "Sus archivos están en uso. Reinicia la consola y vuelve a actualizar.", "I suoi file sono in uso. Riavvia la console e aggiorna di nuovo.");
     if (w.empty()) return T("Начнётся после другой загрузки", "It starts after another download", "Startet nach einem anderen Download", "Démarre après un autre téléchargement", "Empieza tras otra descarga", "Inizia dopo un altro download");
     return T("Загрузка прервалась", "The download was interrupted", "Download unterbrochen", "Téléchargement interrompu", "Descarga interrumpida", "Download interrotto");
 }

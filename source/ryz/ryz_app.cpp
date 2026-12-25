@@ -99,6 +99,9 @@ std::string Stops() {
     if (const auto &j = jobs::Now(); j.on && fw::Get().load == rel::Load::Ready && j.id == "@fw:" + fw::Get().tag)
         return F(T("%s ещё распаковывается. Если выйти, скачанный архив останется на карте.", "%s is still being unpacked. If you quit, the downloaded archive stays on the card.", "%s wird noch entpackt. Beim Beenden bleibt das geladene Archiv auf der Karte.",
                    "%s : extraction en cours. Si vous quittez, l'archive téléchargée reste sur la carte.", "%s aún se está descomprimiendo. Si sales, el archivo descargado queda en la tarjeta.", "%s: estrazione in corso. Se esci, l'archivio scaricato resta sulla scheda."), j.title.c_str());
+    else if (queue::Going() && !queue::Home())
+        return T("Очередь остановится и продолжится при следующем запуске программы.", "The queue stops and goes on the next time you open the program.", "Die Warteschlange hält an und läuft beim nächsten Programmstart weiter.",
+                 "La file s'arrête et reprendra au prochain lancement.", "La cola se detiene y continuará la próxima vez que abras el programa.", "La coda si ferma e riprende al prossimo avvio del programma.");
     else if (j.stop)
         return F(T("%s ещё скачивается. Если выйти, загрузка остановится.", "%s is still downloading. If you quit, the download stops.", "%s wird noch geladen. Beim Beenden stoppt der Download.", "%s : téléchargement en cours. Si vous quittez, il s'arrête.",
                    "%s aún se está descargando. Si sales, la descarga se detiene.", "%s è ancora in download. Se esci, il download si interrompe."), j.title.c_str());
@@ -126,6 +129,8 @@ bool Start(int tab) {
     snd::Start();                             /* no output — it stays silent */
     rel::Start();
     fw::Start();
+    queue::Start();
+    jobs::Guard(queue::Alone);
     deck::Setup s;
     s.badge = G::Refresh;
     s.title = "Ryazhenka";
@@ -157,6 +162,7 @@ void Stop() {
     if (!g_on) return;
     g_on = false;
     pack::Stop();
+    queue::Stop();
     fw::Stop();
     rel::Stop();
     latest::Stop();

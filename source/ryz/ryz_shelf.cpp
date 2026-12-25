@@ -71,9 +71,12 @@ void CardInk(const Item &i, float x, float y, float w, float h, float rad, float
         float ac[4]; look::Accent(ac, sharp);
         Fill(x, y, w, h, c, rad);
         Fill(cx - 30, cy - 30, 60, 60, disc, 30);              /* the sign does not show through the number */
-        Ring(cx, cy, 30, 4.5f, track);
-        Arc(cx, cy, 30, 4.5f, std::max(0.02f, j.Whole()), ac);
-        Line(F("%d", (int)(C01(j.Whole()) * 100)), 20, cx, cy + 7, t, 1);
+        if (j.wait) Glyph(G::Clock, cx, cy, 30, t);
+        else {
+            Ring(cx, cy, 30, 4.5f, track);
+            Arc(cx, cy, 30, 4.5f, std::max(0.02f, j.Whole()), ac);
+            Line(F("%d", (int)(C01(j.Whole()) * 100)), 20, cx, cy + 7, t, 1);
+        }
     }
     Line(i.title, 19, x + 15, y + h - 15, t, 0, w - 30, 0.80f);
     if (!runs && i.mark != Item::Mark::None) Mark(x + w - 22, y + 22, i.mark == Item::Mark::New ? G::Refresh : G::Check, i.mark == Item::Mark::New, sharp);
@@ -190,7 +193,7 @@ class ShelfPage final : public deck::Page {
         snd::Play(snd::Ok);
         const Item cur = i;                   /* the model may change the list */
         const int id = b.id;
-        if (jobs::For(i.id)) { m->Press(cur, id); return; }   /* «Stop» does not wait */
+        if (jobs::For(i.id) || jobs::Queued(i.id)) { m->Press(cur, id); return; }     /* «Stop» does not wait */
         Hit(cur, [this, cur, id] { if (id == kMore) SetFull(true); else m->Press(cur, id); });
     }
 
@@ -335,8 +338,9 @@ public:
     }
     int Count() override { return m->Count(); }
     float Progress() override {
-        for (auto &i : all) if (const auto *j = jobs::Of(i.id)) return j->Whole();
-        return -1.f;
+        float most = -1.f;                    /* of the one that is being done; those behind it only wait */
+        for (auto &i : all) if (const auto *j = jobs::Of(i.id)) most = std::max(most, j->Whole());
+        return most;
     }
 
     Act Keys(u64 down, bool left, bool right, bool up, bool dn) override {
@@ -464,7 +468,7 @@ public:
         const std::string line = runs ? pages::JobLine(*runs) : it->sub + (it->ver.empty() ? "" : "  ·  " + it->ver);
         deck::CapLine(x, y, w, alpha, [&](float cx, float cy, float s, float al) { emblem::Draw(it->pict, cx, cy, s, 0, al, Since(l.hover), Since(l.press), it->colour); }, it->title, line, b,
                       whole && at == At::Caps && !Modal() ? btn : -1, whole ? &zone : nullptr, Z_Btn);
-        if (runs && whole) {
+        if (runs && whole && !runs->wait) {
             const float right = b.empty() ? x + w - 44 : deck::ButtonX(0, (int)b.size()) - deck::kBtnR - 22;
             kit::Progress(x + 104, y + 84, right - x - 104, 4, runs->Whole(), alpha);
         }

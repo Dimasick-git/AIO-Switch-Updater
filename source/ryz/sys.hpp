@@ -108,6 +108,9 @@ std::string SupportedSystem();                ///< the newest system this Atmosp
 
 /* ---- cheats ---- */
 enum class Base : u8 { Ours, All, Graphics };                 /* NXCheatCode, the whole database, 60 fps and resolution */
+std::string CheatsLink(Base b);
+bool CheatsGames(std::string &ids);           ///< the games a database is for, as upd_relay.hpp wants them; false — the console does not tell
+void CheatsCame(Base b);                      ///< it is on the card now
 void GetCheats(Base b, int step);             ///< worker: 0 — download, 1 — unpack
 std::string CheatsWhen();                     ///< when the whole database was put on the card, empty — not known
 struct Game { u64 id = 0; std::string name; };

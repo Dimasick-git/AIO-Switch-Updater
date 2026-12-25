@@ -31,6 +31,9 @@ std::atomic<bool> g_over{false}, g_halt{false};
 bool g_last = false;
 State g_side;
 std::function<void()> g_sideStop;
+std::vector<State> g_row;
+std::function<void(const std::string &)> g_rowStop;
+[[maybe_unused]] std::function<void(bool)> g_alone;
 bool Same(const State &s, const std::string &id) { return s.on && (s.id == id || s.id.compare(0, id.size() + 1, id + ":") == 0); }
 u64 g_t = 0;                                  /* the stand: when the step began; the console: when the progress was last read */
 #ifndef RYZ_HOST
@@ -62,6 +65,7 @@ std::string Reason(long code) {
     }
 }
 void Worker() {
+    struct Others { bool wait = false; void Stop() { if (!wait && g_alone) { wait = true; g_alone(true); } } ~Others() { if (wait) g_alone(false); } } others;
     for (int i = 0; i < (int)g_plan.steps.size(); i++) {
         {
             std::lock_guard<std::mutex> l(g_mx);      /* together with Stop: it must not come a moment too late */
@@ -70,6 +74,7 @@ void Worker() {
             g_at = i;
         }
         Hold(g_plan.writes && !g_plan.steps[i].stop);
+        if (g_plan.writes && !g_plan.steps[i].stop) others.Stop();
         try { g_plan.steps[i].run(); }
         catch (const std::exception &e) { base::Log("[job] %s: %s", g_plan.title.c_str(), e.what()); ProgressEvent::instance().setStatusCode(500); }
         catch (...) { base::Log("[job] %s: failed", g_plan.title.c_str()); ProgressEvent::instance().setStatusCode(500); }
@@ -164,11 +169,17 @@ void Poll() {
 const State &Now() { return g_st; }
 bool For(const std::string &id) { return Same(g_st, id); }
 void Side(State s, std::function<void()> stop) { g_side = std::move(s); g_sideStop = std::move(stop); kit::Dirty(); }
-const State *Of(const std::string &id) { return Same(g_st, id) ? &g_st : Same(g_side, id) ? &g_side : nullptr; }
+void Row(std::vector<State> all, std::function<void(const std::string &)> stop) { g_row = std::move(all); g_rowStop = std::move(stop); kit::Dirty(); }
+const State *InRow(const std::string &id) { for (const State &s : g_row) if (Same(s, id)) return &s; return nullptr; }
+bool Queued(const std::string &id) { return InRow(id); }
+const State *Of(const std::string &id) { return Same(g_st, id) ? &g_st : Same(g_side, id) ? &g_side : InRow(id); }
 void Stop(const std::string &id) {
-    if (!Same(g_st, id) && Same(g_side, id)) { if (g_side.stop && g_sideStop) g_sideStop(); }
-    else Stop();
+    if (Same(g_st, id)) { Stop(); return; }
+    if (Same(g_side, id)) { if (g_side.stop && g_sideStop) g_sideStop(); return; }
+    if (const State *s = InRow(id); s && s->stop && g_rowStop) g_rowStop(id);
 }
+void Guard(std::function<void(bool)> alone) { g_alone = std::move(alone); }
+bool Closing() { return g_last; }
 void Stop() {
 #ifndef RYZ_HOST
     std::lock_guard<std::mutex> l(g_mx);

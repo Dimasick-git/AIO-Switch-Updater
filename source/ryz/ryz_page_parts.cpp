@@ -18,12 +18,15 @@
 #include <cctype>
 #include <map>
 #include <memory>
+#include <set>
+#include <utility>
 #ifndef RYZ_HOST
 #include <filesystem>
 #include "constants.hpp"
 #include "download.hpp"
 #include "fs.hpp"
 #include "progress_event.hpp"
+#include "rel_load.hpp"
 #include "ryazhenka_catalog.hpp"
 #include "utils.hpp"
 #endif
@@ -37,7 +40,7 @@ using emblem::E;
 namespace {
 
 enum Group { System, Overlays, Apps, Cheats, Mine };
-enum { B_Install = 1, B_Open, B_Remove };
+enum { B_Install = 1, B_Open, B_Remove, B_Stop };
 using Six = const char *[6];
 struct Meta {
     const char *key;                          /* how the entry of nx-links.json begins */
@@ -335,30 +338,6 @@ const char *Category(Kind k) { return k == Kind::Payload ? "payloads" : k == Kin
 contentType Type(Kind k) { return k == Kind::Cfw ? contentType::ams_cfw : k == Kind::Boot ? contentType::bootloaders : contentType::custom; }
 #endif
 
-void Wait() { deck::Say(G::Clock, T("Дождитесь конца текущей установки", "Wait until the current installation ends", "Warte, bis die laufende Installation fertig ist", "Attendez la fin de l'installation en cours", "Espera a que termine la instalación actual", "Attendi la fine dell'installazione in corso")); }
-/* several updates in a row */
-struct { std::vector<Entry> left; int done = 0; bool on = false; After after = After::Nothing; std::string failed; } g_row;
-void NextOfRow();
-void Finished(const Source &s, After after, const jobs::End &e) {
-    g_gen++;
-    if (g_row.on) {
-        if (e.stopped) { g_row.left.clear(); g_row.failed.clear(); }
-        else if (e.ok) { g_row.done++; g_row.after = std::max(g_row.after, after); }
-        else g_row.failed += (g_row.failed.empty() ? "" : ", ") + s.title;
-        NextOfRow();
-        return;
-    }
-    if (e.stopped) { deck::Say(G::Close, F(T("%s: остановлено", "%s: stopped", "%s: angehalten", "%s : arrêté", "%s: detenido", "%s: interrotto"), s.title.c_str())); return; }
-    if (!e.ok) {
-        snd::Play(snd::Fail);
-        deck::Tell(G::Warn, F(T("%s: установить не удалось", "%s: the installation failed", "%s: Installation fehlgeschlagen", "%s : l'installation a échoué", "%s: la instalación falló", "%s: installazione non riuscita"), s.title.c_str()), e.why);
-        return;
-    }
-    snd::Play(snd::Done);
-    const std::string done = F(T("%s — готово", "%s is ready", "%s ist fertig", "%s est prêt", "%s está listo", "%s è pronto"), s.title.c_str());
-    if (after == After::Nothing) { deck::Say(G::Check, done); return; }
-    AskRestart(done, after == After::Boot ? T("Новая прошивка заработает после перезагрузки консоли.", "The new firmware works after the console restarts.", "Die neue Firmware läuft nach einem Neustart der Konsole.", "Le nouveau firmware fonctionnera après le redémarrage.", "El nuevo firmware funcionará tras reiniciar la consola.", "Il nuovo firmware funzionerà dopo il riavvio della console.") : "");
-}
 E Pict(const Entry &e) { return e.meta ? e.meta->pict : e.own ? E::Link : E::Archive; }
 u32 Colour(const Entry &e) {
     if (e.meta) return 0;
@@ -366,46 +345,151 @@ u32 Colour(const Entry &e) {
     u32 h = 2166136261u; for (char c : e.src.id) h = (h ^ (u8)c) * 16777619u;         /* not ours: always the same one for the same link */
     return some[h % 8];
 }
-void AskInstall(const Entry &e) {
-    const Source s = e.src;
-    const After after = e.meta ? e.meta->after : s.kind == Kind::Cfw ? After::Boot : After::Nothing;
-    const bool ours = s.id.find("только для Ряженки") != std::string::npos;
-    if (s.kind == Kind::Cfw && !pack::Ready()) { snd::Play(snd::Bad); deck::Tell(G::Warn, s.title, pack::NoPayload()); return; }
-    std::string text = F(T("Скачается с GitHub: %s.", "Downloaded from GitHub: %s.", "Wird von GitHub geladen: %s.", "Téléchargé depuis GitHub : %s.", "Se descarga de GitHub: %s.", "Scaricato da GitHub: %s."), RepoOf(s.url).empty() ? s.url.c_str() : RepoOf(s.url).c_str());
-    if (ours) text += std::string(" ") + T("Только для тех, у кого установлена Ряженка.", "Only for those who run Ryazhenka.", "Nur für Konsolen mit Ryazhenka.", "Réservé aux consoles sous Ryazhenka.", "Solo para quienes usan Ryazhenka.", "Solo per chi usa Ryazhenka.");
-    else if (s.kind == Kind::Cfw) text += std::string(" ") + T("Заменит файлы прошивки на карте.", "It replaces the firmware files on the card.", "Ersetzt die Firmware-Dateien auf der Karte.", "Remplace les fichiers du firmware sur la carte.", "Reemplaza los archivos del firmware en la tarjeta.", "Sostituisce i file del firmware sulla scheda.");
-    deck::Ask(e.meta ? e.meta->icon : G::Download, F(T("Установить %s?", "Install %s?", "%s installieren?", "Installer %s ?", "¿Instalar %s?", "Installare %s?"), s.title.c_str()), text,
-              { Cancel(), T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa") }, [s, after](int i) {
-                  if (i != 1) return;
-                  if (!Install(s, after, [s, after](const jobs::End &end) { Finished(s, after, end); })) { Wait(); snd::Play(snd::Bad); }
-                  Keep(0.4f);
-              }, 1, -1, shelf::Picture(Pict(e), Colour(e)));
+/* ---- the queue ---- */
+After AfterOf(const Entry &e) { return e.meta ? e.meta->after : e.src.kind == Kind::Cfw ? After::Boot : After::Nothing; }
+/* a firmware of the card is only downloaded there: this program installs it, with a restart */
+relay::Want WantOf(const Entry &e) {
+    relay::Want w;
+    w.title = e.src.title; w.link = e.src.url;
+    w.keep = sys::KeepSettings(); w.restart = AfterOf(e) != After::Nothing; w.only = e.src.kind == Kind::Cfw;
+    return w;
 }
-void NextOfRow() {
-    if (!g_row.left.empty()) {
-        const Entry e = g_row.left.front();
-        g_row.left.erase(g_row.left.begin());
-        const After after = e.meta ? e.meta->after : After::Nothing;
-        if (Install(e.src, after, [s = e.src, after](const jobs::End &end) { Finished(s, after, end); })) return;
-        g_row.left.clear();
-    }
-    g_row.on = false;
-    const std::string failed = g_row.failed.empty() ? "" : F(T("Не получилось: %s.", "These failed: %s.", "Fehlgeschlagen: %s.", "Échecs : %s.", "Fallaron: %s.", "Non riusciti: %s."), g_row.failed.c_str());
-    if (!g_row.done) {
-        if (!failed.empty()) { snd::Play(snd::Fail); deck::Tell(G::Warn, T("Обновить не удалось", "The update failed", "Update fehlgeschlagen", "La mise à jour a échoué", "La actualización falló", "Aggiornamento non riuscito"), failed); }
+const Entry *EntryOf(const relay::Want &w) {
+    for (auto &e : g_all) if (e.src.url == w.link) return &e;
+    const std::string key = relay::KeyOf(w.link);             /* the HOME menu writes its own links */
+    for (auto &e : g_all) if (relay::KeyOf(e.src.url) == key) return &e;
+    return nullptr;
+}
+/* the card or the row that shows it */
+std::string ShownBy(const relay::Want &w) {
+    if (const std::string c = CheatsJob(w.link); !c.empty()) return c;
+    const Entry *e = EntryOf(w);
+    return e ? e->src.id : "";
+}
+bool Left(const relay::Piece &p) { return p.mine && p.want.only; }          /* downloaded, waits for this program */
+std::string Step(const relay::Piece &p) {
+    using P = relay::Phase;
+    const std::string &why = p.now.why;
+    if (Left(p)) return T("Скачано, осталось установить", "Downloaded, ready to install", "Geladen, bereit zur Installation", "Téléchargé, prêt à installer", "Descargado, listo para instalar", "Scaricato, pronto da installare");
+    if (p.now.phase == P::Put) return T("Устанавливаем", "Installing", "Wird installiert", "Installation", "Instalando", "Installazione");
+    if (p.now.phase == P::Run) return p.now.size ? T("Скачиваем", "Downloading", "Wird geladen", "Téléchargement", "Descargando", "Scaricamento")
+                                                 : T("Узнаём последнюю версию", "Looking for the latest version", "Neueste Version wird gesucht", "Recherche de la dernière version", "Buscando la última versión", "Ricerca dell'ultima versione");
+    if (why == "net" || why == "http") return relay::Why(why, p.now.code);
+    if (why == "busy") return T("Ждёт, пока освободится файл", "Waiting for a file in use", "Wartet auf eine benutzte Datei", "Attend un fichier utilisé", "Espera un archivo en uso", "Attende un file in uso");
+    return T("В очереди", "In the queue", "In der Warteschlange", "En file d'attente", "En cola", "In coda");
+}
+struct Sum { int done = 0, bad = 0; std::string one, failed, why; After after = After::Nothing; };
+Sum g_sum;                                    /* what has ended since the user was told */
+u64 g_quiet = 0;                              /* since when nothing goes on */
+std::set<u64> g_later, g_agreed;              /* «Later»: not in this run of the program; the user has said yes once more */
+u64 g_doing = 0;                              /* the one this program does itself */
+void Count(const std::string &title, bool ok, After after, const std::string &why) {
+    if (ok) { g_sum.done++; g_sum.one = title; g_sum.after = std::max(g_sum.after, after); }
+    else { g_sum.bad++; g_sum.failed += (g_sum.failed.empty() ? "" : ", ") + title; g_sum.why = why; }
+}
+void Came(const relay::Piece &p) {
+    const Entry *e = EntryOf(p.want);
+    const bool ok = p.now.phase == relay::Phase::Ready, cheats = !CheatsJob(p.want.link).empty();
+    g_ver.clear(); g_gen++;
+    if (ok && cheats) CheatsDone(p.want.link);
+    else if (ok && e) latest::Installed(RepoOf(e->src.url), p.now.tag, Have(*e));
+    if (p.late) return;                       /* it ended without this program, and the HOME menu has told so */
+    std::string why;
+    if (!ok) why = cheats && p.now.why == "none" && !p.now.code ? T("В этой базе нет кодов для ваших игр.", "This database has no codes for your games.", "Diese Datenbank hat keine Codes für deine Spiele.", "Cette base n'a pas de codes pour vos jeux.", "Esta base no tiene códigos para tus juegos.", "Questo archivio non ha codici per i tuoi giochi.")
+                                                                   : relay::Why(p.now.why, p.now.code, p.now.need);
+    Count(p.want.title, ok, ok && e ? AfterOf(*e) : After::Nothing, why);
+}
+/* it is all over: once for all of them */
+void TellAll() {
+    const Sum m = std::exchange(g_sum, Sum());
+    const deck::Itself by;
+    if (!m.done) {
+        snd::Play(snd::Fail);
+        if (m.bad == 1) deck::Tell(G::Warn, F(T("%s: установить не удалось", "%s: the installation failed", "%s: Installation fehlgeschlagen", "%s : l'installation a échoué", "%s: la instalación falló", "%s: installazione non riuscita"), m.failed.c_str()), m.why);
+        else deck::Tell(G::Warn, T("Установить не удалось", "The installation failed", "Installation fehlgeschlagen", "L'installation a échoué", "La instalación falló", "Installazione non riuscita"), m.failed + ". " + m.why);
         return;
     }
+    const std::string done = m.done == 1 ? F(T("%s — готово", "%s is ready", "%s ist fertig", "%s est prêt", "%s está listo", "%s è pronto"), m.one.c_str()) : F(T("Установлено: %d", "Installed: %d", "Installiert: %d", "Installés : %d", "Instalados: %d", "Installati: %d"), m.done),
+                      failed = !m.bad ? "" : F(T("Не получилось: %s.", "These failed: %s.", "Fehlgeschlagen: %s.", "Échecs : %s.", "Fallaron: %s.", "Non riusciti: %s."), m.failed.c_str());
     snd::Play(snd::Done);
-    const std::string done = F(T("Обновлено: %d", "Updated: %d", "Aktualisiert: %d", "Mis à jour : %d", "Actualizados: %d", "Aggiornati: %d"), g_row.done);
-    if (g_row.after != After::Nothing) AskRestart(done, failed.empty() ? "" : failed + " " + T("Остальное заработает после перезагрузки консоли.", "The rest works after the console restarts.", "Der Rest läuft nach einem Neustart der Konsole.",
-                                                  "Le reste fonctionne après le redémarrage de la console.", "Lo demás funcionará tras reiniciar la consola.", "Il resto funziona dopo il riavvio della console."));
-    else if (!failed.empty()) deck::Tell(G::Warn, done, failed);
+    if (m.after != After::Nothing) {
+        const std::string boot = m.after == After::Boot ? T("Новая прошивка заработает после перезагрузки консоли.", "The new firmware works after the console restarts.", "Die neue Firmware läuft nach einem Neustart der Konsole.", "Le nouveau firmware fonctionnera après le redémarrage.", "El nuevo firmware funcionará tras reiniciar la consola.", "Il nuovo firmware funzionerà dopo il riavvio della console.") : "";
+        AskRestart(done, failed.empty() ? boot : failed + " " + T("Остальное заработает после перезагрузки консоли.", "The rest works after the console restarts.", "Der Rest läuft nach einem Neustart der Konsole.",
+                                                                  "Le reste fonctionne après le redémarrage de la console.", "Lo demás funcionará tras reiniciar la consola.", "Il resto funziona dopo il riavvio della console."));
+    } else if (m.bad) deck::Tell(G::Warn, done, failed + " " + m.why);
     else deck::Say(G::Check, done);
+}
+/* what only this program can do, or all of it when no HOME menu answers */
+void Here(const relay::Piece &p) {
+    const u64 id = p.want.id;
+    const Entry *e = EntryOf(p.want);
+    const std::string title = p.want.title;
+    if (e && e->src.kind == Kind::Cfw && !pack::Ready()) { queue::Done(id); Count(title, false, After::Nothing, pack::NoPayload()); return; }      /* nothing would finish it while restarting */
+    if (p.want.only && p.old && !g_agreed.count(id)) {   /* a firmware asked for in another run of the program: not without a word */
+        g_later.insert(id);
+        const std::string ver = latest::Short(p.now.tag);
+        const deck::Itself by;
+        deck::Ask(G::Download, F(Left(p) ? T("%s скачана. Установить?", "%s is downloaded. Install it?", "%s ist geladen. Installieren?", "%s est téléchargé. L'installer ?", "%s está descargado. ¿Instalar?", "%s è scaricato. Installarlo?")
+                                         : T("Установить %s?", "Install %s?", "%s installieren?", "Installer %s ?", "¿Instalar %s?", "Installare %s?"), (title + (ver.empty() ? "" : " " + ver)).c_str()),
+                  T("Заменит файлы прошивки на карте. Заработает после перезагрузки консоли.", "It replaces the firmware files on the card and works after the console restarts.", "Ersetzt die Firmware-Dateien auf der Karte. Läuft nach einem Neustart der Konsole.",
+                    "Remplace les fichiers du firmware sur la carte. Actif après le redémarrage de la console.", "Reemplaza los archivos del firmware en la tarjeta. Funcionará tras reiniciar la consola.", "Sostituisce i file del firmware sulla scheda. Attivo dopo il riavvio della console."),
+                  { T("Позже", "Later", "Später", "Plus tard", "Más tarde", "Più tardi"), T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa") }, [id](int i) { if (i == 1) { g_agreed.insert(id); g_later.erase(id); } }, 1, -1, e ? shelf::Picture(Pict(*e), Colour(*e)) : nullptr);
+        return;
+    }
+    const After after = e ? AfterOf(*e) : After::Nothing;
+    const auto end = [id, title, after](const jobs::End &x) {
+        g_doing = 0;
+        if (x.stopped && jobs::Closing()) return;            /* it goes on at the next start */
+        queue::Done(id);
+        g_ver.clear(); g_gen++;
+        if (!x.stopped) Count(title, x.ok, after, x.why);
+    };
+    bool runs = false;
+    if (!CheatsJob(p.want.link).empty()) runs = CheatsHere(p.want, end);
+    else if (e) runs = Install(e->src, after, end, Left(p) && !p.now.file.empty() ? std::string("sdmc:") + relay::kStore + p.now.file : "");
+    if (runs) { g_doing = id; return; }
+    queue::Done(id);                          /* the catalogue has no such thing any more */
+    Count(title, false, After::Nothing, relay::Why("none"));
+}
+/* the cards show how far each of them is */
+void Tell() {
+    std::vector<jobs::State> v;
+    for (const relay::Piece &p : queue::All()) {
+        if (!p.Going() || p.want.id == g_doing) continue;
+        jobs::State s;
+        s.id = ShownBy(p.want);
+        if (s.id.empty()) continue;
+        const bool run = p.now.phase == relay::Phase::Run, put = p.now.phase == relay::Phase::Put;
+        s.on = true; s.title = p.want.title; s.step = Step(p);
+        s.wait = !run && !put; s.stop = !put;
+        if (run && p.now.size) { s.got = p.now.got; s.all = p.now.size; s.rate = p.now.rate; s.part = (float)((double)s.got / (double)s.all); }
+        if (put) s.at = 1;
+        v.push_back(std::move(s));
+    }
+    jobs::Row(std::move(v), [](const std::string &id) { for (const relay::Piece &p : queue::All()) if (p.Going() && ShownBy(p.want) == id) queue::Cancel(p.want.id); });
+}
+const relay::Piece *Waiting(const std::string &id) {         /* put off with «Later»: this card starts it */
+    static relay::Piece found;
+    for (const relay::Piece &p : queue::All()) if ((Left(p) || g_later.count(p.want.id)) && ShownBy(p.want) == id) { found = p; return &found; }
+    return nullptr;
+}
+void AskInstall(const Entry &e, bool again) {
+    const Source s = e.src;
+    const relay::Want w = WantOf(e);
+    const bool ours = s.id.find("только для Ряженки") != std::string::npos;
+    if (s.kind == Kind::Cfw && !pack::Ready()) { snd::Play(snd::Bad); deck::Tell(G::Warn, s.title, pack::NoPayload()); return; }
+    if (!again && s.kind != Kind::Cfw) { Take({ w }); return; }              /* what is asked for by mistake is taken out of the queue on the same card */
+    std::string text = F(T("Скачается с GitHub: %s.", "Downloaded from GitHub: %s.", "Wird von GitHub geladen: %s.", "Téléchargé depuis GitHub : %s.", "Se descarga de GitHub: %s.", "Scaricato da GitHub: %s."), RepoOf(s.url).empty() ? s.url.c_str() : RepoOf(s.url).c_str());
+    if (again) text = T("На карте уже последняя версия.", "The latest version is on the card already.", "Die neueste Version ist schon auf der Karte.", "La dernière version est déjà sur la carte.", "La última versión ya está en la tarjeta.", "L'ultima versione è già sulla scheda.");
+    if (s.kind == Kind::Cfw && ours) text += std::string(" ") + T("Только для тех, у кого установлена Ряженка.", "Only for those who run Ryazhenka.", "Nur für Konsolen mit Ryazhenka.", "Réservé aux consoles sous Ryazhenka.", "Solo para quienes usan Ryazhenka.", "Solo per chi usa Ryazhenka.");
+    else if (s.kind == Kind::Cfw) text += std::string(" ") + T("Заменит файлы прошивки на карте.", "It replaces the firmware files on the card.", "Ersetzt die Firmware-Dateien auf der Karte.", "Remplace les fichiers du firmware sur la carte.", "Reemplaza los archivos del firmware en la tarjeta.", "Sostituisce i file del firmware sulla scheda.");
+    deck::Ask(e.meta ? e.meta->icon : G::Download, F(again ? T("Установить %s заново?", "Install %s again?", "%s neu installieren?", "Réinstaller %s ?", "¿Reinstalar %s?", "Reinstallare %s?") : T("Установить %s?", "Install %s?", "%s installieren?", "Installer %s ?", "¿Instalar %s?", "Installare %s?"), s.title.c_str()), text,
+              { Cancel(), T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa") }, [w](int i) { if (i == 1) Take({ w }); }, 1, -1, shelf::Picture(Pict(e), Colour(e)));
 }
 /* what has something newer; a whole firmware is only installed by itself, with its own questions */
 std::vector<Entry> Outdated() {
     std::vector<Entry> o;
-    for (auto &e : g_all) if (e.src.kind != Kind::Cfw && !e.own) if (const std::string v = Have(e); !v.empty() && latest::Newer(RepoOf(e.src.url), v)) o.push_back(e);
+    for (auto &e : g_all) if (e.src.kind != Kind::Cfw && !e.own && !queue::Has(e.src.url)) if (const std::string v = Have(e); !v.empty() && latest::Newer(RepoOf(e.src.url), v)) o.push_back(e);
     return o;
 }
 void AskAll() {
@@ -417,10 +501,31 @@ void AskAll() {
                                        : F(T("", "Update %d components?", "%d Komponenten aktualisieren?", "Mettre à jour %d composants ?", "¿Actualizar %d componentes?", "Aggiornare %d componenti?"), (int)v.size()), names + ".",
               { Cancel(), T("Обновить", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aggiorna") }, [v](int i) {
                   if (i != 1) return;
-                  if (jobs::Now().on) { Wait(); return; }
-                  g_row.left = v; g_row.done = 0; g_row.after = After::Nothing; g_row.failed.clear(); g_row.on = true;
-                  NextOfRow();
-                  Keep(0.4f);
+                  std::vector<relay::Want> w;
+                  for (auto &e : v) w.push_back(WantOf(e));
+                  Take(std::move(w));
+              }, 1);
+}
+/* what Y is for: updates that nobody has asked for yet, or everything that is on its way */
+struct Total { int left = 0, going = 0; };
+const Total &Totals() {
+    static Total t;
+    static u32 at = 0, asked = 0;
+    if (const u32 now = g_gen + latest::Generation(), q = queue::Generation(); now != at || q != asked) {
+        at = now; asked = q;
+        t = { (int)Outdated().size(), 0 };
+        for (const relay::Piece &p : queue::All()) t.going += p.Going() && !Left(p);
+    }
+    return t;
+}
+void AskNone() {
+    deck::Ask(G::Stop, T("Остановить всё?", "Stop everything?", "Alles anhalten?", "Tout arrêter ?", "¿Detener todo?", "Fermare tutto?"),
+              F(T("Не установлено: %d. Установленное останется на карте.", "Not installed yet: %d. What is installed stays on the card.", "Noch nicht installiert: %d. Bereits Installiertes bleibt auf der Karte.", "Pas encore installés : %d. Ce qui est installé reste sur la carte.",
+                  "Sin instalar: %d. Lo instalado se queda en la tarjeta.", "Non ancora installati: %d. Ciò che è installato resta sulla scheda."), Totals().going),
+              { Cancel(), T("Остановить", "Stop", "Anhalten", "Arrêter", "Detener", "Ferma") }, [](int i) {
+                  if (i != 1) return;
+                  for (const relay::Piece &p : queue::All()) if (p.Going() && !Left(p) && p.want.id != g_doing && p.now.phase != relay::Phase::Put) queue::Cancel(p.want.id);
+                  if (g_doing) jobs::Stop();
               }, 1);
 }
 void RemoveOwn(const Entry &e) {
@@ -523,16 +628,24 @@ public:
     std::vector<Button> Buttons(const Item &i) override {
         std::vector<Button> b;
         if (i.id[0] == '@') { b.push_back({ B_Open, { i.icon == G::Plus ? G::Plus : G::Right, i.icon == G::Plus ? T("Добавить", "Add", "Hinzufügen", "Ajouter", "Añadir", "Aggiungi") : T("Открыть", "Open", "Öffnen", "Ouvrir", "Abrir", "Apri"), true, true } }); return b; }
-        if (jobs::For(i.id)) { b.push_back({ B_Install, { G::Stop, T("Остановить", "Stop", "Anhalten", "Arrêter", "Detener", "Ferma"), jobs::Now().stop, true } }); return b; }
+        if (const jobs::State *q = jobs::Of(i.id)) {
+            const bool ready = Waiting(i.id);
+            if (ready) b.push_back({ B_Install, { G::Download, T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa"), true, true } });
+            b.push_back({ B_Stop, { q->wait ? G::Close : G::Stop, q->wait ? T("Убрать из очереди", "Take out of the queue", "Aus der Warteschlange nehmen", "Retirer de la file", "Quitar de la cola", "Togli dalla coda") : T("Остановить", "Stop", "Anhalten", "Arrêter", "Detener", "Ferma"), q->stop, !ready } });
+            return b;
+        }
         const bool newer = i.mark == Item::Mark::New, have = i.mark == Item::Mark::Have;
         b.push_back({ B_Install, { newer ? G::Refresh : G::Download, newer ? T("Обновить", "Update", "Aktualisieren", "Mettre à jour", "Actualizar", "Aggiorna")
-                                                                   : have ? T("Установить заново", "Install again", "Neu installieren", "Réinstaller", "Reinstalar", "Reinstalla") : T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa"), !jobs::Now().on, !have } });
+                                                                   : have ? T("Установить заново", "Install again", "Neu installieren", "Réinstaller", "Reinstalar", "Reinstalla") : T("Установить", "Install", "Installieren", "Installer", "Instalar", "Installa"), true, !have } });
         if (const Entry *e = Find(i.id); e && e->own) b.push_back({ B_Remove, { G::Trash, T("Убрать ссылку", "Remove the link", "Link entfernen", "Retirer le lien", "Quitar el enlace", "Rimuovi il link") } });
         return b;
     }
     void Opened(const Item &i) override { if (const Entry *e = Find(i.id)) if (const std::string r = RepoOf(e->src.url); !r.empty()) latest::Tell(r); }
-    std::string Other() override { return g_updates > 1 && !jobs::Now().on ? T("Обновить всё", "Update all", "Alles aktualisieren", "Tout mettre à jour", "Actualizar todo", "Aggiorna tutto") : ""; }
-    void DoOther() override { AskAll(); }
+    std::string Other() override {
+        if (Totals().left > 1) return T("Обновить всё", "Update all", "Alles aktualisieren", "Tout mettre à jour", "Actualizar todo", "Aggiorna tutto");
+        return Totals().going > 1 ? T("Остановить всё", "Stop all", "Alles anhalten", "Tout arrêter", "Detener todo", "Ferma tutto") : "";
+    }
+    void DoOther() override { if (Totals().left > 1) AskAll(); else AskNone(); }
     void Press(const Item &i, int button) override {
         if (i.id == "@fw") { OpenFirmware(); return; }
         if (i.id == "@cheats") { OpenCheats(); return; }
@@ -542,8 +655,9 @@ public:
         if (!e) return;
         const Entry cur = *e;
         if (button == B_Remove) RemoveOwn(cur);
-        else if (jobs::For(i.id)) jobs::Stop();
-        else AskInstall(cur);
+        else if (button == B_Stop) jobs::Stop(i.id);
+        else if (const relay::Piece *p = Waiting(i.id)) { g_agreed.insert(p->want.id); g_later.erase(p->want.id); }
+        else AskInstall(cur, i.mark == Item::Mark::Have);
     }
 };
 
@@ -591,14 +705,15 @@ std::string VersionOf(const std::string &path) {
     return v;
 }
 
-bool Install(const Source &s, After, std::function<void(const jobs::End &)> end) {
+bool Install(const Source &s, After, std::function<void(const jobs::End &)> end, const std::string &file) {
     auto url = std::make_shared<std::string>();              /* the address it was taken from: with the tag of the release */
     jobs::Plan p;
     p.id = s.id; p.title = s.title;
     const char *look = T("Узнаём последнюю версию", "Looking for the latest version", "Neueste Version wird gesucht", "Recherche de la dernière version", "Buscando la última versión", "Ricerca dell'ultima versione"),
                *load = T("Скачиваем", "Downloading", "Wird geladen", "Téléchargement", "Descargando", "Scaricamento"), *put = T("Распаковываем", "Unpacking", "Wird entpackt", "Extraction", "Extrayendo", "Estrazione");
 #ifdef RYZ_HOST
-    p.steps = { { look, nullptr, false, true, 0.6 }, { load, nullptr, true, true, 3.0 }, { put, nullptr, false, false, 1.4 } };
+    if (file.empty()) p.steps = { { look, nullptr, false, true, 0.6 }, { load, nullptr, true, true, 3.0 } };
+    p.steps.push_back({ put, nullptr, false, false, 1.4 });
 #else
     std::string to;                           /* a single file goes straight to its place */
     if (s.url.compare(0, 13, "@download_to:") == 0) {
@@ -610,7 +725,7 @@ bool Install(const Source &s, After, std::function<void(const jobs::End &)> end)
     const bool own = s.url.compare(0, 8, "https://") == 0 && s.url.find("https://github.com/") != 0;
     const contentType type = Type(s.kind);
     const bool psp = s.url.compare(0, 14, "@reorg_ppsspp:") == 0 || s.id.compare(0, 6, "PPSSPP") == 0;
-    p.steps.push_back({ look, [s, to, url, own] {
+    if (file.empty()) p.steps.push_back({ look, [s, to, url, own] {
         long status = 404;
         *url = Resolve(s, to, status);
         if (url->empty() || (!own && url->compare(0, 19, "https://github.com/") != 0)) ProgressEvent::instance().setStatusCode(url->empty() && status >= 300 ? status : 404);
@@ -620,8 +735,12 @@ bool Install(const Source &s, After, std::function<void(const jobs::End &)> end)
         ProgressEvent::instance().setStatusCode(download::downloadFile(*url, to));
     }, true, true });
     else {
-        p.steps.push_back({ load, [url, type] { util::downloadArchive(*url, type); }, true, true });
-        p.steps.push_back({ put, [type] {
+        if (file.empty()) p.steps.push_back({ load, [url, type] { util::downloadArchive(*url, type); }, true, true });
+        p.steps.push_back({ put, [type, file] {
+            if (!file.empty()) {              /* the HOME menu has brought it: to the place where archives are unpacked */
+                fs::createTree(DOWNLOAD_PATH);
+                rel::load::Rename(file, util::archivePath(type));
+            }
             /* nothing is replaced unless the download is a real archive */
             if (type == contentType::bootloaders && !util::isArchive(BOOTLOADER_FILENAME)) { ProgressEvent::instance().setStatusCode(406); return; }
             util::extractArchive(type, sys::KeepSettings());
@@ -647,6 +766,26 @@ bool Install(const Source &s, After, std::function<void(const jobs::End &)> end)
     return jobs::Start(std::move(p));
 }
 void Changed() { g_gen++; g_ver.clear(); }
+void Take(std::vector<relay::Want> v) {
+    static bool told = false;                 /* once is enough */
+    if (!queue::Add(std::move(v))) return;
+    if (queue::Home() && !std::exchange(told, true)) deck::Say(G::Download, T("Всё поставится само: можно выйти или играть", "It all installs by itself: you can leave or play", "Alles wird von selbst installiert: Beenden oder Spielen geht", "Tout s'installe tout seul : vous pouvez quitter ou jouer", "Todo se instala solo: puedes salir o jugar", "Si installa tutto da solo: puoi uscire o giocare"));
+    Keep(0.4f);
+}
+void Serve() {
+    static u32 gen = 0, all = 0;
+    if (!g_read) { if (!queue::Going()) return; Read(); }     /* the names and the cards come from the catalogue */
+    for (const relay::Piece &p : queue::Ended()) Came(p);
+    if (!jobs::Now().on && !jobs::Closing()) if (relay::Piece p; queue::Next(p, g_later)) Here(p);
+    if (const u32 now = queue::Generation(); gen != now || all != g_gen) { gen = now; all = g_gen; Tell(); }
+    if (!g_sum.done && !g_sum.bad) return;
+    /* somebody presses one after another: not a word until he has done */
+    bool going = g_doing;
+    for (const relay::Piece &p : queue::All()) going = going || (p.Going() && !g_later.count(p.want.id));
+    if (going) { g_quiet = 0; return; }
+    if (!g_quiet) g_quiet = kit::Now();
+    if (kit::Sec(g_quiet) > 1.5f) { g_quiet = 0; TellAll(); }
+}
 void Look() { latest::Again(); if (!g_read) Read(); else Ask(); }
 void AskRestart(const std::string &title, const std::string &text) {
     deck::Ask(G::Check, title, !text.empty() ? text : T("Заработает после перезагрузки консоли. Её можно отложить.", "It works after the console restarts. You can do it later.", "Läuft nach einem Neustart der Konsole. Das geht auch später.", "Actif après le redémarrage de la console. Vous pouvez le faire plus tard.", "Funcionará tras reiniciar la consola. Puedes hacerlo más tarde.", "Attivo dopo il riavvio della console. Puoi farlo più tardi."),

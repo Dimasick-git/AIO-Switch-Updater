@@ -20,7 +20,7 @@ constexpr char kFile[] = "sdmc:/config/aio-switch-updater/latest.txt";
 constexpr u64 kFresh = 6 * 3600;
 constexpr size_t kLines = 60;
 struct Entry { std::string tag, haveTag, haveVer; u64 at = 0; };          /* at — when it was asked, POSIX; have… — what was installed last */
-std::map<std::string, Entry> g_all;
+std::map<std::string, Entry> g_all, g_card;   /* g_card — as the file was when it was last read or written */
 std::map<std::string, Story> g_told;
 std::vector<std::string> g_ask, g_tell;       /* wait for the thread */
 std::mutex g_mx;
@@ -28,9 +28,8 @@ std::atomic<u32> g_gen{ 1 };
 bool g_read = false;
 
 /* a line for each: repo|tag|when|installed tag|its version */
-void Read() {
-    if (g_read) return;
-    g_read = true;
+std::map<std::string, Entry> Card() {
+    std::map<std::string, Entry> o;
     const base::Blob b = base::ReadFile(kFile);
     const std::string s(b.begin(), b.end());
     for (size_t at = 0; at < s.size();) {
@@ -39,12 +38,31 @@ void Read() {
         for (int k = 0; k < 5 && at <= end; k++) { const size_t bar = std::min(s.find('|', at), end); f[k] = s.substr(at, bar - at); at = bar + 1; }
         at = end + 1;
         while (!f[4].empty() && (u8)f[4].back() < ' ') f[4].pop_back();
-        if (f[0].find('/') != std::string::npos) g_all[f[0]] = { f[1], f[3], f[4], strtoull(f[2].c_str(), nullptr, 10) };
+        if (f[0].find('/') != std::string::npos) o[f[0]] = { f[1], f[3], f[4], strtoull(f[2].c_str(), nullptr, 10) };
     }
+    return o;
+}
+void Read() {
+    if (g_read) return;
+    g_read = true;
+    g_all = g_card = Card();
 }
 void Write() {
+    static std::mutex io;                     /* the thread and the interface */
+    std::lock_guard<std::mutex> w(io);
+    const std::map<std::string, Entry> now = Card();
     std::string s;
-    { std::lock_guard<std::mutex> l(g_mx); for (auto &[repo, e] : g_all) s += repo + "|" + e.tag + "|" + std::to_string(e.at) + "|" + e.haveTag + "|" + e.haveVer + "\n"; }
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        for (auto &[repo, f] : now) {         /* the HOME menu writes here too, when it has installed something */
+            const Entry &was = g_card[repo];
+            Entry &e = g_all[repo];
+            if (f.at > e.at && !f.tag.empty()) { e.tag = f.tag; e.at = f.at; }
+            if ((f.haveTag != was.haveTag || f.haveVer != was.haveVer) && e.haveTag == was.haveTag && e.haveVer == was.haveVer) { e.haveTag = f.haveTag; e.haveVer = f.haveVer; }
+        }
+        g_card = g_all;
+        for (auto &[repo, e] : g_all) s += repo + "|" + e.tag + "|" + std::to_string(e.at) + "|" + e.haveTag + "|" + e.haveVer + "\n";
+    }
     base::WriteFile(kFile, s.data(), s.size());
 }
 Story Fetch(const std::string &repo) {
@@ -145,7 +163,7 @@ bool Newer(const std::string &repo, const std::string &ver) {
     const auto i = g_all.find(repo);
     if (i == g_all.end() || i->second.tag.empty()) return false;
     const Entry &e = i->second;
-    const bool noted = !e.haveTag.empty() && e.haveVer == ver;
+    const bool noted = !e.haveTag.empty() && Short(e.haveVer) == Short(ver);       /* the HOME menu notes the numbers only */
     if (noted && e.tag == e.haveTag) return false;
     const rel::Version a = rel::ParseVersion(Short(e.tag)), b = rel::ParseVersion(Short(ver));
     return b.ok ? a.ok && rel::Compare(a, b) > 0 : noted;                 /* the file does not tell: the note does */

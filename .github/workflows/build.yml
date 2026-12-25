@@ -62,6 +62,8 @@ jobs:
           /tmp/test-staged
           g++ -std=c++20 -Iinclude -Isource/ryz tests/relay.cpp -o /tmp/test-relay
           /tmp/test-relay
+          g++ -std=c++20 -Iinclude -Isource/ryz tests/basket.cpp -o /tmp/test-basket
+          /tmp/test-basket
           g++ -std=c++20 -Itests/shim -Isource/ryz tests/load.cpp -o /tmp/test-load
           /tmp/test-load
           g++ -std=c++20 -Itests/shim -Isource/ryz tests/pads.cpp -o /tmp/test-pads

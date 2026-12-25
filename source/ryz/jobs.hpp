@@ -40,6 +40,7 @@ struct State {
     bool stop = false;                        /* can be stopped now */
     bool hold = false;                        /* files are being put in their places: the program must not be left now */
     bool stopping = false;
+    bool wait = false;                        /* it waits for its turn */
     float Whole() const { return (at + (part > 0 ? part : 0.f)) / (of > 0 ? of : 1); }
 };
 
@@ -50,9 +51,15 @@ bool For(const std::string &id);              ///< this one runs now; «@fw» al
 void Stop();
 /* a work that goes on without this program: shown like the others, holds neither the card nor the buttons. s.on = false — it is over */
 void Side(State s, std::function<void()> stop = nullptr);
-const State *Of(const std::string &id);       ///< the work of this one, of either kind; nullptr — none
+/* the same, many of them: the queue of the components. Each is shown on its own card */
+void Row(std::vector<State> all, std::function<void(const std::string &id)> stop);
+bool Queued(const std::string &id);           ///< one of those
+const State *Of(const std::string &id);       ///< the work of this one, of any kind; nullptr — none
 void Stop(const std::string &id);
 void Last();                                  ///< the program is asked to close: stop if it can be stopped, no more work after this one
+bool Closing();                               ///< …it was: what has stopped now is not the choice of the user
+/* somebody else may be writing to the card as well: asked by the worker before the first step that cannot be stopped, told after the last */
+void Guard(std::function<void(bool on)> alone);
 /* from the worker */
 void Note(const std::string &line);
 void Name(const std::string &step);           ///< the step got another name on the way

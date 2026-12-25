@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "jobs.hpp"
+#include "queue.hpp"
 #include "shelf.hpp"
 
 namespace parts {
@@ -18,7 +19,11 @@ struct Source { std::string id, title, url; Kind kind = Kind::Custom; };
 
 /* after = what to do when it is done: nothing, tell about a restart, offer to restart into it */
 enum class After : unsigned char { Nothing, Restart, Boot };
-bool Install(const Source &s, After after, std::function<void(const jobs::End &)> end);
+/* done here, by this program. file — the archive when it is on the card already */
+bool Install(const Source &s, After after, std::function<void(const jobs::End &)> end, const std::string &file = "");
+/* the queue (queue.hpp): asked for here, done one after another. Once a turn of the main loop — what has ended, what this program does itself */
+void Take(std::vector<relay::Want> v);
+void Serve();
 
 std::unique_ptr<shelf::Model> Shelf();
 
@@ -35,5 +40,9 @@ void OpenFirmware();
 void Turn();                                  ///< once a turn of the main loop: the firmware that is downloaded without this program
 void OpenCheats();
 void OpenOutdated();
+/* the databases of cheats go through the queue too */
+std::string CheatsJob(const std::string &link);              ///< the row that shows it, empty — not a database
+void CheatsDone(const std::string &link);                    ///< it is on the card
+bool CheatsHere(const relay::Want &w, std::function<void(const jobs::End &)> end);     ///< done by this program
 
 }

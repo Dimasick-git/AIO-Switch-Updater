@@ -225,8 +225,23 @@ bool Games(std::vector<Game> &out) {
 std::vector<u64> GamesWithCheats() { std::lock_guard<std::mutex> l(g_mx); return { g_with.begin(), g_with.end() }; }
 
 /* ---- cheats: the whole databases ---- */
+std::string CheatsLink(Base b) { return b == Base::Ours ? ryazhenka::kNxCheatCodeUrl : b == Base::All ? CHEATS_URL_CONTENTS : GFX_CHEATS_URL_CONTENTS; }
+bool CheatsGames(std::string &ids) {
+    std::vector<u64> all;
+    if (!Ids(all)) return false;
+    std::set<u64> leave;
+    for (u64 id : Skipped()) leave.insert(id >> 12);
+    ids.clear();
+    for (u64 id : all) if (!leave.count(id >> 12)) ids += (ids.empty() ? "" : ",") + F("%016llX", (unsigned long long)id);
+    return !ids.empty();
+}
+void CheatsCame(Base b) {
+    if (b != Base::All) return;
+    const struct tm t = kit::Local((u64)time(nullptr));
+    fs::writeFile(CHEATS_VERSION, F("%02d.%02d.%04d", t.tm_mday, t.tm_mon + 1, t.tm_year + 1900));
+}
 void GetCheats(Base b, int step) {
-    if (step == 0) { util::downloadArchive(b == Base::Ours ? ryazhenka::kNxCheatCodeUrl : b == Base::All ? CHEATS_URL_CONTENTS : GFX_CHEATS_URL_CONTENTS, contentType::cheats); return; }
+    if (step == 0) { util::downloadArchive(CheatsLink(b), contentType::cheats); return; }
     /* a database has codes for two thousand games: the folders of those that are not here only slow down the start of the console */
     std::vector<u64> ids;
     std::set<u64> here, leave;
@@ -237,7 +252,7 @@ void GetCheats(Base b, int step) {
     base::Log("[cheats] %d files, games %zu", n, ids.size());
     if (n < 0) return;
     remove(CHEATS_FILENAME);
-    if (b == Base::All) { const struct tm t = kit::Local((u64)time(nullptr)); fs::writeFile(CHEATS_VERSION, F("%02d.%02d.%04d", t.tm_mday, t.tm_mon + 1, t.tm_year + 1900)); }
+    CheatsCame(b);
     if (!n) Status(500, T("В этой базе нет кодов для ваших игр.", "This database has no codes for your games.", "Diese Datenbank hat keine Codes für deine Spiele.", "Cette base n'a pas de codes pour vos jeux.", "Esta base no tiene códigos para tus juegos.", "Questo archivio non ha codici per i tuoi giochi."));
 }
 std::string CheatsWhen() {

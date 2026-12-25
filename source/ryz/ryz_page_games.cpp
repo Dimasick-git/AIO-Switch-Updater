@@ -162,6 +162,8 @@ std::string BaseName(sys::Base b) {
     return b == sys::Base::Ours ? "NXCheatCode" : b == sys::Base::All ? T("Все коды", "All codes", "Alle Codes", "Tous les codes", "Todos los códigos", "Tutti i codici") : T("60 кадров и разрешение", "60 fps and resolution", "60 FPS und Auflösung", "60 images et résolution", "60 fps y resolución", "60 fps e risoluzione");
 }
 std::string BaseJob(sys::Base b) { return F("@cheats:%d", (int)b); }
+constexpr sys::Base kBases[] = { sys::Base::Ours, sys::Base::All, sys::Base::Graphics };
+std::vector<jobs::Step> StepsOf(sys::Base b) { return { { Loading(), [b] { sys::GetCheats(b, 0); }, true, true, 2.6 }, { Unpacking(), [b] { sys::GetCheats(b, 1); }, false, false, 1.8 } }; }
 void AskBase(sys::Base b) {
     const std::string name = BaseName(b);
     deck::Ask(G::Wand, F(T("Скачать базу %s?", "Download the database %s?", "Datenbank %s laden?", "Télécharger la base %s ?", "¿Descargar la base %s?", "Scaricare l'archivio %s?"), Quoted(name).c_str()),
@@ -170,9 +172,12 @@ void AskBase(sys::Base b) {
                 "Los códigos de los juegos instalados van a atmosphere/contents y reemplazan los archivos del mismo nombre. Los juegos de «No tocar estos juegos» quedan igual.", "I codici dei giochi installati vanno in atmosphere/contents e sostituiscono i file con lo stesso nome. I giochi in «Non toccare questi giochi» restano com'erano."),
               { Cancel(), Load() }, [b, name](int i) {
                   if (i != 1) return;
-                  jobs::Plan p;
-                  p.id = BaseJob(b); p.title = T("Читы: ", "Cheats: ", "Cheats: ", "Triches : ", "Trucos: ", "Trucchi: ") + name;
-                  p.steps = { { Loading(), [b] { sys::GetCheats(b, 0); }, true, true, 2.6 }, { Unpacking(), [b] { sys::GetCheats(b, 1); }, false, false, 1.8 } };
+                  relay::Want w;
+                  w.title = T("Читы: ", "Cheats: ", "Cheats: ", "Triches : ", "Trucos: ", "Trucchi: ") + name; w.link = sys::CheatsLink(b);
+                  if (sys::CheatsGames(w.games)) { Take({ w }); return; }
+                  jobs::Plan p;               /* the console does not tell its games: all the codes, and only this program can do that */
+                  p.id = BaseJob(b); p.title = w.title;
+                  p.steps = StepsOf(b);
                   p.end = [name](const jobs::End &e) {
                       list::Refresh();
                       if (e.stopped) return;
@@ -346,8 +351,22 @@ void AskDrop(bool orphans) {
 
 }  // namespace
 
+std::string CheatsJob(const std::string &link) { for (sys::Base b : kBases) if (sys::CheatsLink(b) == link) return BaseJob(b); return ""; }
+void CheatsDone(const std::string &link) { for (sys::Base b : kBases) if (sys::CheatsLink(b) == link) sys::CheatsCame(b); sys::GamesStart(); list::Refresh(); }
+bool CheatsHere(const relay::Want &w, std::function<void(const jobs::End &)> end) {
+    for (sys::Base b : kBases) {
+        if (sys::CheatsLink(b) != w.link) continue;
+        jobs::Plan p;
+        p.id = BaseJob(b); p.title = w.title; p.steps = StepsOf(b);
+        p.end = [end = std::move(end)](const jobs::End &e) { list::Refresh(); end(e); };
+        return jobs::Start(std::move(p));
+    }
+    return false;
+}
+
 /* the download of the HOME menu is shown like the other works; while the program is open, the rest is done as soon as it is there */
 void Turn() {
+    Serve();
     static u32 gen = 0, changes = 0;
     static bool unpack = false;
     if (gen != fw::Generation()) {
