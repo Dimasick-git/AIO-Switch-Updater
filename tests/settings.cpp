@@ -6,13 +6,21 @@
 namespace fs = std::filesystem;
 namespace st = ryazhenka::settings;
 static std::string root;
-static void put(const std::string& p, const std::string& data) { fs::create_directories(fs::path(root + p).parent_path()); std::ofstream(root + p, std::ios::binary) << data; }
+static bool folds = true;                     // the card of the console, like Windows, does not tell «A» from «a»; where the folder does, the files get lower case names
+static void put(const std::string& p, const std::string& data)
+{
+    const std::string at = root + (folds ? p : upd::clean::Low(p));
+    fs::create_directories(fs::path(at).parent_path());
+    std::ofstream(at, std::ios::binary) << data;
+}
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED " << __LINE__ << ": " #x "\n"; return 1; } } while (0)
 int main()
 {
     root = (fs::temp_directory_path() / "ryazhenka-settings").string() + "/";
     fs::remove_all(root);
     fs::create_directories(root);
+    put("Case.tmp", "");
+    folds = fs::exists(root + "case.tmp");
     auto line = [](const std::string& p, const std::string& data) {
         put("crc.tmp", data);
         char b[32]; std::snprintf(b, sizeof b, "%08x %zu ", ryazhenka::leftovers::crcOf(root + "crc.tmp"), data.size());
