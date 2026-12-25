@@ -54,7 +54,8 @@ Story Fetch(const std::string &repo) {
     for (auto &n : rel::Notes(text, kLines)) {
         if (n.text.empty() || n.kind == rel::LineKind::Rule) continue;
         const bool head = n.kind == rel::LineKind::Title || n.kind == rel::LineKind::Heading || n.kind == rel::LineKind::Sub;
-        o.lines.push_back({ (n.kind == rel::LineKind::Bullet ? "• " : "") + n.text, head });
+        const bool numbered = n.text[0] >= '0' && n.text[0] <= '9' && n.text.find(". ") < 4;      /* «3. …» needs no dot */
+        o.lines.push_back({ (n.kind == rel::LineKind::Bullet && !numbered ? "• " : "") + n.text, head });
     }
     return o;
 }

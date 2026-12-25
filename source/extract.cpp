@@ -225,7 +225,7 @@ namespace extract {
                 const std::string low = Low(line.front() == '/' ? line.substr(1) : line);
                 if (!low.empty()) preserved.push_back(low);
             }
-        const std::string self = card ? Low(util::getAppPath().substr(1)) : "";    // it runs: replaced by its own update
+        const std::string self = card ? Low(util::getAppPath().substr(1)) : "";    // it runs: its new build is put beside, for renew()
 
         progress.setTotalSteps(static_cast<int>(bytes >> 10) + 1);
         progress.setStep(0);
@@ -242,12 +242,14 @@ namespace extract {
             if (name.back() == '/') { fs::createTree(path); return true; }
             std::error_code ec;
             const u64 after = done + info.uncompressed_size;
-            const bool stays = low == self || kept.names.count(low) || (std::ranges::any_of(preserved, [&](const std::string& p) { return low.starts_with(p); }) && std::filesystem::exists(path, ec));
+            const bool mine = low == self;
+            const bool stays = (mine && !report) || kept.names.count(low) || (std::ranges::any_of(preserved, [&](const std::string& p) { return low.starts_with(p); }) && std::filesystem::exists(path, ec));
             if (!stays) {
-                const bool staged = card && (low == "atmosphere/package3" || low == "atmosphere/stratosphere.romfs"), beside = !staged && card && vital(low);
+                const bool staged = card && (low == "atmosphere/package3" || low == "atmosphere/stratosphere.romfs"), beside = !staged && card && (mine || vital(low));
                 const std::string to = path + (staged ? STAGED : beside ? FRESH : "");
                 Put p = write(zip.f, to, buf, [&](size_t n) { done += n; progress.setStep(static_cast<int>(done >> 10)); });
-                if (p == Put::Done && beside && !fs::replaceFile(to, path)) p = Put::Busy;
+                if (p == Put::Done && mine) r.self = true;
+                else if (p == Put::Done && beside && !fs::replaceFile(to, path)) p = Put::Busy;
                 if (p != Put::Done && beside) std::filesystem::remove(to, ec);
                 if (p == Put::Busy && card && !staged && r.busy.size() < 10) r.busy.push_back(name);    // the old one stays, the rest goes on
                 else if (p != Put::Done) { bad = statusOf(p); return false; }
@@ -296,6 +298,21 @@ namespace extract {
         }
         progress.setStatusCode(200);
         return true;
+    }
+
+    Renewed renew()
+    {
+        const std::string dest = util::getAppPath(), fresh = dest + FRESH, version = ryazhenka::update::nroVersion(fresh);
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(fresh, ec);
+        Renewed done = Renewed::Not;
+        if (!ec && !version.empty() && !ryazhenka::update::newer(APP_VERSION, version) && !equal(fresh, dest)) {
+            if (std::filesystem::exists(dest, ec)) std::filesystem::remove(dest + ".aio-prev", ec);    // left by a replacement that was cut off
+            done = ryazhenka::update::installNro(fresh, dest, size) ? Renewed::Done : Renewed::Busy;
+        }
+        ryazhenka::log::info("unpack: this program, " + version + (done == Renewed::Done ? ": replaced" : done == Renewed::Busy ? ": in use" : ": stays"));
+        std::filesystem::remove(fresh, ec);
+        return done;
     }
 
     u64 parseId(const std::string& name)

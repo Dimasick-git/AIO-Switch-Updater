@@ -91,6 +91,18 @@ inline void unstageHelper(const std::string& helper, const std::string& payload)
     }
 }
 
+// The version a program tells about itself: behind the code stands «ASET» with the place of the control data. Empty — it is not a program.
+inline std::string nroVersion(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    auto at = [&](uint64_t pos, char* to, size_t n) { return bool(in.seekg(std::streamoff(pos)) && in.read(to, n)); };
+    auto num = [](const char* p, int n) { uint64_t v = 0; while (n--) v = v << 8 | (unsigned char)p[n]; return v; };
+    char head[0x20], assets[0x28], text[17] = {};
+    if (!at(0, head, sizeof head) || std::string_view(head + 0x10, 4) != "NRO0") return "";
+    const uint64_t code = num(head + 0x18, 4);
+    if (!at(code, assets, sizeof assets) || std::string_view(assets, 4) != "ASET" || num(assets + 0x20, 8) < 0x3070) return "";
+    return at(code + num(assets + 0x18, 8) + 0x3060, text, 16) ? std::string(text) : "";
+}
+
 inline bool installNro(const std::string& staged, const std::string& dest, size_t expected) {
     namespace fs = std::filesystem;
     std::error_code ec;

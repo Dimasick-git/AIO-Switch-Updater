@@ -80,6 +80,7 @@ void SaveColours(bool pro);                   ///< worker: the present ones, as 
 
 /* ---- payloads ---- */
 std::vector<std::string> Payloads();
+bool PayloadFits(const std::string &path);   ///< Atmosphère has room for it: of a larger file it would start the beginning only
 bool CopyPayload(const std::string &from, bool update);       ///< to reboot_payload.bin or bootloader/update.bin
 
 /* ---- the network ---- */

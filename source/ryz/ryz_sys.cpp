@@ -363,6 +363,11 @@ void SaveColours(bool pro) {
 
 /* ---- payloads ---- */
 std::vector<std::string> Payloads() { return util::fetchPayloads(); }
+bool PayloadFits(const std::string &path) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    return ec || size <= 0x24000;             /* IramPayloadMaxSize of bpc.mitm, for a start as well as for reboot_payload.bin */
+}
 bool CopyPayload(const std::string &from, bool update) { return fs::copyFile(from, update ? UPDATE_BIN_PATH : REBOOT_PAYLOAD_PATH); }
 
 /* ---- the network ---- */

@@ -18,7 +18,9 @@ int main(int argc, char **argv) {
     std::ofstream(dest) << "old";
     std::ofstream(src) << std::string(1024, 'x');
     assert(!installNro(src, dest, 1024) && fs::file_size(dest) == 3);
+    assert(nroVersion(dest).empty() && nroVersion(src).empty() && nroVersion((dir / "none").string()).empty());
     fs::copy_file(argv[1], src, fs::copy_options::overwrite_existing);
+    assert(newer(nroVersion(src), "1.25.9"));      // the version as the console reads it: newer() takes no other than three numbers
     auto size = fs::file_size(src);
     assert(!installNro(src, dest, size+1) && fs::file_size(dest) == 3);
     std::ofstream(dest+".aio-prev") << "backup";

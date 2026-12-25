@@ -81,7 +81,7 @@ namespace util {
             std::error_code ec;
             for (std::filesystem::directory_iterator i(folder, ec), end; !ec && i != end; i.increment(ec)) {
                 const std::string path = i->path().string();
-                if (path.ends_with(".bin") && path != FUSEE_SECONDARY && path != FUSEE_MTC) found.push_back(path);
+                if (path.ends_with(".bin") && path != FUSEE_SECONDARY && path != FUSEE_MTC && !i->path().filename().string().starts_with("exosphere")) found.push_back(path);
             }
         }
         return found;

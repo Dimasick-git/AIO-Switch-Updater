@@ -470,19 +470,28 @@ void OpenPayloads() {
             r.label = FileName(path); r.value = path.substr(1, path.rfind('/') - 1);
             r.act = T("Запустить", "Start", "Starten", "Lancer", "Iniciar", "Avvia");
             const std::string f = path;
-            r.run = [f] {
+            const bool fits = sys::PayloadFits(f);
+            r.run = [f, fits] {
+                if (!fits) {
+                    snd::Play(snd::Bad);
+                    deck::Tell(G::Warn, FileName(f), T("Файл больше 144 КБ, столько Atmosphère не запускает. Откройте его из Hekate, раздел Payloads.", "The file is larger than 144 KB, Atmosphère cannot start it. Open it from Hekate, Payloads.",
+                               "Die Datei ist größer als 144 KB, Atmosphère kann sie nicht starten. Öffne sie in Hekate, Payloads.", "Le fichier dépasse 144 Ko, Atmosphère ne peut pas le lancer. Ouvrez-le depuis Hekate, Payloads.",
+                               "El archivo supera los 144 KB y Atmosphère no puede iniciarlo. Ábrelo desde Hekate, Payloads.", "Il file supera i 144 KB, Atmosphère non può avviarlo. Aprilo da Hekate, Payloads."));
+                    return;
+                }
                 deck::Ask(G::Power, F(T("Перезагрузить в %s?", "Restart into %s?", "Neustart in %s?", "Redémarrer sur %s ?", "¿Reiniciar en %s?", "Riavviare in %s?"), FileName(f).c_str()), T("Закройте игры, если они открыты.", "Close the games if any are open.", "Offene Spiele bitte schließen.", "Fermez les jeux ouverts.", "Cierra los juegos abiertos.", "Chiudi i giochi aperti."),
                           { Cancel(), T("Перезагрузить", "Restart", "Neu starten", "Redémarrer", "Reiniciar", "Riavvia") }, [f](int i) { if (i == 1) sys::StartPayload(f); }, 1, -1, shelf::Picture(E::Payload));
             };
             auto copy = [f](bool update) { if (sys::CopyPayload(f, update)) { snd::Play(snd::Done); Say(FileName(f) + " → " + (update ? "bootloader/update.bin" : "atmosphere/reboot_payload.bin")); } else Say(T("Не удалось скопировать", "The copy failed", "Kopieren fehlgeschlagen", "La copie a échoué", "No se pudo copiar", "Copia non riuscita"), false); };
             r.moreAct = T("Назначить", "Assign", "Zuweisen", "Attribuer", "Asignar", "Assegna");
-            r.more = [copy] {
+            r.more = [copy, fits] {
                 std::vector<kit::Row> m(2);
                 m[0].icon = G::Refresh; m[0].label = T("Для перезагрузки", "For a restart", "Für den Neustart", "Pour le redémarrage", "Para el reinicio", "Per il riavvio"); m[0].value = "reboot_payload.bin";
                 m[0].hint = T("Этот файл запустится, когда вы перезагрузите консоль из меню", "This file starts when you restart the console from the menu", "Diese Datei startet beim Neustart aus dem Menü", "Ce fichier démarre au redémarrage depuis le menu", "Este archivo se inicia al reiniciar desde el menú", "Questo file si avvia al riavvio dal menu");
                 m[1].icon = G::Bolt; m[1].label = T("Для загрузчика", "For the bootloader", "Für den Bootloader", "Pour le chargeur", "Para el cargador", "Per il bootloader"); m[1].value = "update.bin";
                 m[1].hint = T("Загрузчик, что стартует первым, передаст управление этому файлу", "The bootloader that starts first passes on to this file", "Der zuerst gestartete Bootloader übergibt an diese Datei", "Le premier chargeur passe la main à ce fichier", "El primer cargador pasa el control a este archivo", "Il primo bootloader passa il controllo a questo file");
-                deck::Menu(std::move(m), [copy](int i, int) { deck::Cap().Close(); copy(i == 1); });
+                if (!fits) m.erase(m.begin());
+                deck::Menu(std::move(m), [copy, fits](int i, int) { deck::Cap().Close(); copy(!fits || i == 1); });
             };
             o.push_back(std::move(r));
         }

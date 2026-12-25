@@ -46,6 +46,15 @@ std::vector<std::string> Wrap(const std::string &s, int size, float w) {
     if (!line.empty()) o.push_back(line);
     return o;
 }
+/* «3. …» of a numbered list: the number stands in place of the dot. Cuts it off the text; empty — a plain item */
+std::string Number(LineKind k, std::string &s) {
+    size_t d = 0;
+    while (d < 3 && d < s.size() && s[d] >= '0' && s[d] <= '9') d++;
+    if (k != LineKind::Bullet || !d || s.compare(d, 2, ". ")) return "";
+    const std::string n = s.substr(0, d + 1);
+    s.erase(0, d + 2);
+    return n;
+}
 float WriteSmall(const NoteLine &n, float x, float w, float base, float alpha) {
     const Ink k = Inks(alpha);
     const Face f = FaceOf(n.kind, true);
@@ -53,15 +62,18 @@ float WriteSmall(const NoteLine &n, float x, float w, float base, float alpha) {
     float soft[4]; Set(soft, k.fg, alpha * 0.86f);
     const float *ink = f.head ? k.fg : n.kind == LineKind::Quote ? k.dim : soft;
     const float left = n.kind == LineKind::Bullet ? 18.f + n.level * 16.f : n.kind == LineKind::Quote ? 14.f : 0.f;
-    const int lines = Para(n.text, f.size, x + left, base, w - left, f.step, ink, 60);
+    std::string text = n.text;
+    const std::string num = Number(n.kind, text);
+    const int lines = Para(text, f.size, x + left, base, w - left, f.step, ink, 60);
     float ac[4]; look::Accent(ac, alpha);
-    if (n.kind == LineKind::Bullet) Fill(x + left - 14, base - f.size * 0.33f - 3, 6, 6, ac, 3);
+    if (!num.empty()) Line(num, f.size, x + left - 4, base, ac, 2);
+    else if (n.kind == LineKind::Bullet) Fill(x + left - 14, base - f.size * 0.33f - 3, 6, 6, ac, 3);
     if (n.kind == LineKind::Quote) { float c[4]; Set(c, k.fg, alpha * 0.22f); Fill(x, base - f.size * 0.86f, 3, lines * f.step - (f.step - f.size), c, 1.5f); }
     return lines * f.step;
 }
 
 /* the text laid out in lines of the screen: y — the baseline, first — the first line of a paragraph (it has the dot or the bar) */
-struct Laid { std::string s; LineKind kind = LineKind::Text; u8 level = 0; bool first = true; int size = 0; float y = 0; };
+struct Laid { std::string s, num; LineKind kind = LineKind::Text; u8 level = 0; bool first = true; int size = 0; float y = 0; };
 
 class NotesPage final : public deck::Page {
     notes::Page p;
@@ -86,7 +98,9 @@ class NotesPage final : public deck::Page {
             l.kind = n.kind; l.level = n.level; l.size = a.size;
             if (n.kind == LineKind::Rule) { l.y = y + 13; laid.push_back(l); y += 26; continue; }
             bool first = true;
-            for (auto &s : Wrap(n.text, a.size, kColW - NoteLeft(n.kind, n.level))) {
+            std::string text = n.text;
+            l.num = Number(n.kind, text);
+            for (auto &s : Wrap(text, a.size, kColW - NoteLeft(n.kind, n.level))) {
                 l.s = s; l.first = first; first = false;
                 l.y = y + a.size * 0.82f;
                 laid.push_back(l);
@@ -142,7 +156,11 @@ public:
             const float x = kCol + NoteLeft(l.kind, l.level);
             float c[4];
             if (l.kind == LineKind::Rule) { Set(c, k.fg, seen * 0.16f); Fill(kCol, base - 8, kColW, 1.5f, c); continue; }
-            if (l.kind == LineKind::Bullet && l.first) { Set(c, ac, seen); Fill(x - 18.5f, base - l.size * 0.33f - 3.5f, 7, 7, c, 3.5f); }
+            if (l.kind == LineKind::Bullet && l.first) {
+                Set(c, ac, seen);
+                if (l.num.empty()) Fill(x - 18.5f, base - l.size * 0.33f - 3.5f, 7, 7, c, 3.5f);
+                else Line(l.num, l.size, x - 6, base, c, 2);
+            }
             if (l.kind == LineKind::Quote) { Set(c, k.fg, seen * 0.22f); Fill(kCol, base - l.size * 0.94f, 3, FaceOf(l.kind, false).step, c, 1.5f); }
             if (l.kind == LineKind::Heading && l.first) { Set(c, ac, seen); Fill(kCol - 20, base - l.size * 0.80f, 5, l.size * 0.88f, c, 2.5f); }
             const bool head = l.kind == LineKind::Title || l.kind == LineKind::Heading || l.kind == LineKind::Sub;

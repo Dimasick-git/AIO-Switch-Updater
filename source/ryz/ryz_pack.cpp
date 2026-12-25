@@ -74,6 +74,13 @@ void Put(const std::string &zip, const std::string &tag, Shipped &s) {
     extract::Report r;
     if (!extract::extract(zip, { .root = ROOT_PATH, .id = "Ryazhenka " + tag, .keep = sys::KeepSettings() }, &r)) return;
     fs::writeFile(ryazhenka::kInstalledPackTagPath, tag);
+    if (r.self) {                             /* what comes after this takes aio_rcm.bin out of the new build */
+        romfsExit();
+        const auto self = extract::renew();
+        romfsInit();
+        if (self == extract::Renewed::Done) jobs::Note(T("Ryazhenka Updater тоже обновлён.", "Ryazhenka Updater is updated as well.", "Ryazhenka Updater ist auch aktualisiert.", "Ryazhenka Updater est aussi mis à jour.", "Ryazhenka Updater también está actualizado.", "Anche Ryazhenka Updater è aggiornato."));
+        if (self == extract::Renewed::Busy) r.busy.push_back(NRO_PATH + 1);
+    }
     base::Log("[pack] %s: settings kept %u, modules left off %u, busy %zu", tag.c_str(), r.settings, r.modules, r.busy.size());
     if (r.settings) jobs::Note(T("Ваши настройки остались прежними.", "Your settings stayed as they were.", "Deine Einstellungen sind geblieben.", "Vos réglages sont conservés.", "Tus ajustes se conservan.", "Le tue impostazioni sono rimaste."));
     if (r.modules) jobs::Note(T("Выключенные модули не включились.", "The modules you turned off stay off.", "Ausgeschaltete Module bleiben aus.", "Les modules désactivés le restent.", "Los módulos desactivados siguen así.", "I moduli disattivati restano tali."));

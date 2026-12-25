@@ -24,6 +24,7 @@ namespace extract {
     {
         unsigned settings = 0, modules = 0;    ///< left as they were: settings of the user, modules switched off
         std::vector<std::string> busy;         ///< in use, could not be replaced
+        bool self = false;                     ///< this program was in the archive as well: its new build waits beside, see renew()
     };
 
     /// Unpacks an archive over the card. The status in ProgressEvent: 200, 406 — not an archive or a broken one, 507 — no room,
@@ -34,6 +35,11 @@ namespace extract {
 
     /// The program itself: the new .nro takes the place of the old one only when it is complete.
     bool updateApplication(const std::string& archive);
+
+    enum class Renewed { Not, Done, Busy };
+    /// After extract() with Report::self. The build out of the archive replaces the running one, unless it is older or the same: a pack must
+    /// not leave the former program behind. romfs has to be closed meanwhile, it keeps the running .nro open.
+    Renewed renew();
 
     /// The names of all files of an archive, in lower case. False — it cannot be read.
     bool list(const std::string& archive, std::set<std::string>& files);
