@@ -170,7 +170,10 @@ constexpr int OwnShapes(E e) {
 }
 float OwnField(E e, int k, P p);
 void OwnAct(const Stage &s, float h, float p);
-bool OwnMake();                               /* one more of the cut-out parts from romfs; false — all are ready */
+/* the cut-out parts from romfs: how many there are; the dots of one of them, empty — it is not right (any thread); it goes to the video chip */
+int OwnFiles();
+void OwnRead(int i, std::vector<u8> &px);
+void OwnTake(int i, const std::vector<u8> &px);
 extern const u32 kOwnBytes;                   /* what these parts take from the pool */
 
 }

@@ -6,7 +6,7 @@
 
 > Homebrew updater for the **Ryazhenka** custom-firmware pack for Nintendo Switch.
 
-## Ryazhenka Updater 1.27.0
+## Ryazhenka Updater 1.27.1
 
 [Скачать Ryazhenka_AIO.zip](https://github.com/Dimasick-git/AIO-Switch-Updater/releases/latest/download/Ryazhenka_AIO.zip) · [История выпусков](https://github.com/Dimasick-git/AIO-Switch-Updater/releases)
 

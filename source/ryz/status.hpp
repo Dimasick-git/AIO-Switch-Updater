@@ -45,7 +45,9 @@ struct Info {
 struct Console { Model model = Model::Standard; Rgb shell; };
 Console ReadConsole();
 void ReadPower(Info &i);                           ///< the battery: once a second
-void ReadNet(Info &i);                             ///< the network: once in two seconds
+void ReadNet(Info &i);                             ///< the network and the airplane mode: it may take a while
+Info Net();                                        ///< the same for TakeNet. Any thread, one at a time
+void TakeNet(const Info &net);                     ///< once in two seconds
 std::vector<Pad> ReadPads(Model model);
 bool Docked();
 bool Slept();                                      ///< the console has slept since the last call; the clock is set right again

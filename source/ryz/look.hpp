@@ -5,11 +5,13 @@
  */
 #pragma once
 #include <switch.h>
+#include <vector>
 
 namespace look {
 
 void Start();                        ///< console theme and theme.ini, before the first frame
-bool Poll();                         ///< every two seconds: did the theme change outside; true — redraw
+constexpr const char *kFile = "sdmc:/config/ryazhahand/theme.ini";
+bool Take(const std::vector<u8> &ini);      ///< what kFile holds now, the console is asked for its own theme too; true — redraw
 void FrameStart();                   ///< once a frame, before drawing: the highlight turns
 bool Dark();
 void SetDark(bool dark);

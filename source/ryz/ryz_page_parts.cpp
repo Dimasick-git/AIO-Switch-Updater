@@ -12,6 +12,7 @@
 #include "snd.hpp"
 #include "sys.hpp"
 #include "tools.hpp"
+#include "ryazhenka_later.hpp"
 #include <algorithm>
 #include <cstring>
 #include <json.hpp>
@@ -235,6 +236,8 @@ u32 g_gen = 1;
 bool g_read = false;
 int g_updates = 0;                            /* how many have something newer */
 std::map<std::string, std::string> g_ver;     /* what VersionOf has told: the files are read again after a change */
+ryazhenka::Later<std::map<std::string, std::string>> g_look;      /* the same once more, away from the interface: all of them take 0.15 s */
+bool g_again = false;
 
 /* the first place of «a|b» where the program is, and its version; it is nowhere — the first place and an empty version */
 std::string PlaceOf(const std::string &all, std::string &ver) {
@@ -256,6 +259,28 @@ std::string Have(const Entry &e, std::string *path = nullptr) {
     else if (e.meta && e.meta->path) p = PlaceOf(e.meta->path, v);
     if (path) *path = p;
     return v;
+}
+
+/* something was put on the card. The files of that one are read at once; its archive may have brought others too — they wait until the queue is over */
+void Put(const Entry *e) {
+    if (e && e->meta && e->meta->path) {
+        const std::string all = e->meta->path;
+        for (size_t at = 0; at < all.size();) { const size_t bar = std::min(all.find('|', at), all.size()); g_ver.erase(all.substr(at, bar - at)); at = bar + 1; }
+    }
+    g_gen++;
+    g_again = true;
+}
+bool Busy();
+/* once a turn */
+void Reread() {
+    std::map<std::string, std::string> now;
+    if (g_look.take(now) && !g_again)         /* put in the meantime: what was read is old already */
+        for (auto &[path, ver] : now) if (const auto i = g_ver.find(path); i != g_ver.end() && i->second != ver) { i->second = ver; g_gen++; }
+    if (!g_again || g_look.busy() || jobs::Now().on || Busy()) return;
+    g_again = false;
+    std::vector<std::string> all;
+    for (auto &i : g_ver) all.push_back(i.first);
+    g_look.start([all] { std::map<std::string, std::string> v; for (auto &p : all) v[p] = VersionOf(p); return v; });
 }
 
 void Ask() {
@@ -383,6 +408,12 @@ Sum g_sum;                                    /* what has ended since the user w
 u64 g_quiet = 0;                              /* since when nothing goes on */
 std::set<u64> g_later, g_agreed;              /* «Later»: not in this run of the program; the user has said yes once more */
 u64 g_doing = 0;                              /* the one this program does itself */
+/* something is on its way, and nobody has put it off */
+bool Busy() {
+    if (g_doing) return true;
+    for (const relay::Piece &p : queue::All()) if (p.Going() && !g_later.count(p.want.id)) return true;
+    return false;
+}
 void Count(const std::string &title, bool ok, After after, const std::string &why) {
     if (ok) { g_sum.done++; g_sum.one = title; g_sum.after = std::max(g_sum.after, after); }
     else { g_sum.bad++; g_sum.failed += (g_sum.failed.empty() ? "" : ", ") + title; g_sum.why = why; }
@@ -390,7 +421,7 @@ void Count(const std::string &title, bool ok, After after, const std::string &wh
 void Came(const relay::Piece &p) {
     const Entry *e = EntryOf(p.want);
     const bool ok = p.now.phase == relay::Phase::Ready, cheats = !CheatsJob(p.want.link).empty();
-    g_ver.clear(); g_gen++;
+    Put(e);
     if (ok && cheats) CheatsDone(p.want.link);
     else if (ok && e) latest::Installed(RepoOf(e->src.url), p.now.tag, Have(*e));
     if (p.late) return;                       /* it ended without this program, and the HOME menu has told so */
@@ -441,7 +472,7 @@ void Here(const relay::Piece &p) {
         g_doing = 0;
         if (x.stopped && jobs::Closing()) return;            /* it goes on at the next start */
         queue::Done(id);
-        g_ver.clear(); g_gen++;
+        g_gen++;
         if (!x.stopped) Count(title, x.ok, after, x.why);
     };
     bool runs = false;
@@ -759,13 +790,15 @@ bool Install(const Source &s, After, std::function<void(const jobs::End &)> end,
     }
 #endif
     p.end = [s, url, end = std::move(end)](const jobs::End &e) {
-        g_ver.clear();
-        if (const Entry *was = Find(s.id); e.ok && was) latest::Installed(RepoOf(s.url), TagOf(*url), Have(*was));
+        const Entry *was = Find(s.id);
+        Put(was);
+        if (e.ok && was) latest::Installed(RepoOf(s.url), TagOf(*url), Have(*was));
         if (end) end(e);
     };
     return jobs::Start(std::move(p));
 }
-void Changed() { g_gen++; g_ver.clear(); }
+void Changed() { g_look.stop(); g_gen++; g_ver.clear(); }      /* what is being read just now is old already */
+void Stop() { g_look.stop(); }
 void Take(std::vector<relay::Want> v) {
     static bool told = false;                 /* once is enough */
     if (!queue::Add(std::move(v))) return;
@@ -778,11 +811,10 @@ void Serve() {
     for (const relay::Piece &p : queue::Ended()) Came(p);
     if (!jobs::Now().on && !jobs::Closing()) if (relay::Piece p; queue::Next(p, g_later)) Here(p);
     if (const u32 now = queue::Generation(); gen != now || all != g_gen) { gen = now; all = g_gen; Tell(); }
+    Reread();
     if (!g_sum.done && !g_sum.bad) return;
     /* somebody presses one after another: not a word until he has done */
-    bool going = g_doing;
-    for (const relay::Piece &p : queue::All()) going = going || (p.Going() && !g_later.count(p.want.id));
-    if (going) { g_quiet = 0; return; }
+    if (Busy()) { g_quiet = 0; return; }
     if (!g_quiet) g_quiet = kit::Now();
     if (kit::Sec(g_quiet) > 1.5f) { g_quiet = 0; TellAll(); }
 }

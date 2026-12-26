@@ -31,6 +31,7 @@ std::unique_ptr<shelf::Model> Shelf();
 std::string VersionOf(const std::string &path);
 
 void Changed();                               ///< the files or the hidden sections changed: read again
+void Stop();                                  ///< nothing reads the card any more
 void Look();                                  ///< ask for the latest versions now, however old the answers are
 /* «… Restart now?» */
 void AskRestart(const std::string &title, const std::string &text = "");

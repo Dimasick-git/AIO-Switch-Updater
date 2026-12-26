@@ -5,6 +5,8 @@
  */
 #pragma once
 
+namespace ryazhenka::hand { struct Settings; }
+
 namespace snd {
 
 enum S {
@@ -18,7 +20,8 @@ enum S {
 };
 bool Start();                                 ///< opens the output, the sounds come a moment later; false — it will be silent
 void Stop();
-void Poll();                                  ///< once a turn: the switches may be changed meanwhile, the vibration ends
+void Poll();                                  ///< once a turn: the vibration ends
+void Take(const ryazhenka::hand::Settings &s);     ///< the switches of Ryazhahand
 void Play(S s);
 
 }

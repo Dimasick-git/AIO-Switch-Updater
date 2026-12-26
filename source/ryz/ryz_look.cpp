@@ -20,7 +20,6 @@ bool g_dark = true;
 float g_anchor[4][3] = { { 0xFF, 0xB8, 0x4D }, { 0xFF, 0xE5, 0xB3 }, { 0xFF, 0xCC, 0x80 }, { 0xFF, 0xEB, 0xCC } };
 float g_deep1[3] = { 0x99, 0x89, 0x6B }, g_deep3[3] = { 0x99, 0x8D, 0x7A };
 std::string g_ini;
-u64 g_pollT = 0;
 
 float Seconds() { return (float)((armTicksToNs(armGetSystemTick()) / 1000000ull) % 6000000ull) / 1000.f; }
 
@@ -47,8 +46,7 @@ void Colour(const std::string &s, const char *key, float out[3]) {
         return;
     }
 }
-bool LoadIni() {
-    const base::Blob b = base::ReadFile("sdmc:/config/ryazhahand/theme.ini");
+bool LoadIni(const base::Blob &b) {
     std::string s(b.begin(), b.end());
     if (s == g_ini) return false;
     g_ini = std::move(s);
@@ -95,12 +93,9 @@ void Anchors(float sec, float out[4][3]) {
 
 }  // namespace
 
-void Start() { LoadConsole(); LoadIni(); g_pollT = armGetSystemTick(); }
-bool Poll() {
-    const u64 n = armGetSystemTick();
-    if (g_pollT && armTicksToNs(n - g_pollT) < 2'000'000'000ull) return false;
-    g_pollT = n;
-    const bool a = LoadConsole(), b = LoadIni();
+void Start() { Take(base::ReadFile(kFile)); }
+bool Take(const std::vector<u8> &ini) {
+    const bool a = LoadConsole(), b = LoadIni(ini);
     return a || b;
 }
 void FrameStart() {

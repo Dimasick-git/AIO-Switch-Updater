@@ -25,6 +25,7 @@ std::map<std::string, Story> g_told;
 std::vector<std::string> g_ask, g_tell;       /* wait for the thread */
 std::mutex g_mx;
 std::atomic<u32> g_gen{ 1 };
+std::atomic<bool> g_save{ false };            /* there is something to write down: the thread does it, the card may be slow */
 bool g_read = false;
 
 /* a line for each: repo|tag|when|installed tag|its version */
@@ -81,6 +82,7 @@ Story Fetch(const std::string &repo) {
 bool Turn(const std::function<bool()> &over) {
     std::vector<std::string> ask;
     std::string tell;
+    if (g_save.exchange(false)) Write();
     {
         std::lock_guard<std::mutex> l(g_mx);
         if (!g_tell.empty()) { tell = g_tell.back(); g_tell.pop_back(); }
@@ -117,13 +119,13 @@ void Worker(void *) {
     while (g_run) {
         if (Turn(over)) continue;
         std::lock_guard<std::mutex> l(g_mx);  /* nothing came in the meantime */
-        if (g_ask.empty() && g_tell.empty()) { g_live = false; return; }
+        if (g_ask.empty() && g_tell.empty() && !g_save) { g_live = false; return; }
     }
     g_live = false;
 }
 void Kick() {
     if (!g_run) return;
-    { std::lock_guard<std::mutex> l(g_mx); if (g_live || (g_ask.empty() && g_tell.empty())) return; g_live = true; }
+    { std::lock_guard<std::mutex> l(g_mx); if (g_live || (g_ask.empty() && g_tell.empty() && !g_save)) return; g_live = true; }
     if (g_open) { threadWaitForExit(&g_th); threadClose(&g_th); g_open = false; }
     if (R_FAILED(threadCreate(&g_th, Worker, nullptr, nullptr, 0x20000, 0x2D, 1)) && R_FAILED(threadCreate(&g_th, Worker, nullptr, nullptr, 0x20000, 0x2D, -2))) { g_live = false; base::Log("[latest] no thread"); return; }
     if (R_FAILED(threadStart(&g_th))) { threadClose(&g_th); g_live = false; return; }
@@ -178,7 +180,8 @@ void Installed(const std::string &repo, const std::string &tag, const std::strin
         e.haveTag = e.tag; e.haveVer = ver;
     }
     g_gen++;
-    Write();
+    g_save = true;
+    Kick();
 }
 void Tell(const std::string &repo) {
     {
@@ -197,6 +200,7 @@ void Stop() {
     g_run = false;                            /* what waits for an answer is broken off by download::shutdown */
     if (g_open) { threadWaitForExit(&g_th); threadClose(&g_th); g_open = false; }
 #endif
+    if (g_save.exchange(false)) Write();
 }
 
 }

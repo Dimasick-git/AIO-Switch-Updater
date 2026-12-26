@@ -20,6 +20,8 @@
 #include "sys.hpp"
 #include "text.hpp"
 #include "tools.hpp"
+#include "ryazhenka_hand.hpp"
+#include "ryazhenka_later.hpp"
 
 namespace app {
 using namespace kit;
@@ -55,6 +57,38 @@ template <class Fn> void Timed(const char *what, Fn f) {
     const u64 t = Now();
     f();
     if (const float s = Sec(t); s > 0.008f) base::Log("[turn] %s: %.0f ms", what, s * 1000);
+}
+
+/* ---- changed from outside ---- the theme, the switches of Ryazhahand and the airplane mode of the HOME menu are files, the state of the network
+ * comes from a service. While the card is written to, even a look at the smallest file takes up to 0.2 s: a thread looks every two seconds,
+ * the interface takes what it has seen */
+struct Outside { base::Blob theme; status::Info net; ryazhenka::hand::Settings hand; };
+ryazhenka::Later<Outside> g_look;
+Outside Look() {
+    Outside o;
+    o.theme = base::ReadFile(look::kFile);
+    o.net = status::Net();
+#ifndef RYZ_HOST
+    o.hand = ryazhenka::hand::load("sdmc:/config/ryazhahand/");
+#endif
+    return o;
+}
+void Take(const Outside &o) {
+    if (look::Take(o.theme)) Dirty();
+    status::TakeNet(o.net);
+#ifndef RYZ_HOST
+    snd::Take(o.hand);
+#endif
+}
+void Outer() {
+    if (Outside o; g_look.take(o)) Take(o);
+    if (g_look.busy() || Sec(g_poll) < 2.f) return;
+    g_poll = Now();
+#ifdef RYZ_HOST
+    Take(Look());                             /* the pictures of the stand are the same every time */
+#else
+    g_look.start(Look);
+#endif
 }
 
 /* ---- «+» ---- */
@@ -127,6 +161,8 @@ bool Start(int tab) {
     Language();
     status::Start();
     snd::Start();                             /* no output — it stays silent */
+    Take(Look());
+    g_poll = Now();
     rel::Start();
     fw::Start();
     queue::Start();
@@ -165,25 +201,28 @@ void Stop() {
     queue::Stop();
     fw::Stop();
     rel::Stop();
+    parts::Stop();
+    g_look.stop();
     latest::Stop();
     sys::Stop();
     deck::Close();
     snd::Stop();
     status::Stop();
+    emblem::Stop();
     gfx::PoolClose();
     gfx::Exit();
 }
 void Turn(u64 down, bool left, bool right, bool up, bool dn, bool touch, float x, float y) {
     if (!g_on) return;
-    if (!g_poll || Sec(g_poll) > 2.f) { g_poll = Now(); Timed("theme", [] { if (look::Poll()) Dirty(); }); }
+    Timed("outside", Outer);
     Timed("status", status::Poll);
-    Timed("sounds", snd::Poll);
+    snd::Poll();
     Timed("jobs", jobs::Poll);
     pack::Poll();
     parts::Turn();
     if (g_close && !jobs::Now().on) g_done = true;
     if (sys::Fresh()) Dirty();
-    Timed("emblems", emblem::Make);          /* one of the pictures of the cards in a turn: none of them is late */
+    Timed("emblems", emblem::Make);
     static float fx = 0, fy = 0;
     if (touch) { fx = x; fy = y; }            /* a finger that has left the screen has no place any more: it left from where it was */
     if (touch || g_finger) {

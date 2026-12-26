@@ -21,7 +21,8 @@ constexpr E kOwn = E::Ryz;                    /* from here on */
 
 constexpr float kHover = 0.95f, kPress = 0.75f;       /* how long the movements last, seconds */
 u32 Bytes();                                          ///< what all the pictures take from the pool
-bool Make();                                          ///< prepares one more picture; false — all are ready. Only outside of a frame
+bool Make();                                          ///< takes what is ready to the video chip; false — all are there. Only outside of a frame
+void Stop();                                          ///< nothing is prepared any more
 /* a picture in its own square. size — the side of it; lit — how much of the focus is on it (0 … 1): it stays a little closer then.
  * hover, press — seconds since the focus came and since the press; a negative one — at rest. tint — the colour of a tile that has only
  * a sign, 0 — the usual one */

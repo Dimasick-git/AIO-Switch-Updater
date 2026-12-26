@@ -16,7 +16,7 @@ body:
     attributes:
       label: Версия Ryazhenka Updater
       description: Видна в «Инструменты → О программе» и в имени выпуска.
-      placeholder: "1.27.0"
+      placeholder: "1.27.1"
     validations:
       required: true
 

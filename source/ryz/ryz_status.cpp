@@ -36,7 +36,7 @@ std::vector<View> g_views;
 Rail g_rails[2];
 rails::Watch g_watch;
 bool g_slept = false;
-u64 g_powerT = 0, g_netT = 0, g_padsT = 0;
+u64 g_powerT = 0, g_padsT = 0;
 
 /* the ink of the header: white on black, dark grey on white */
 float InkOf() { return Dark() ? 1.f : 0.176f; }
@@ -189,8 +189,8 @@ float FeetOf(int size, float cy) { const text::Box zero = text::MeasureUtf8("0",
 void Start() {
     signs::Open();
     g_console = ReadConsole();
-    ReadPower(g_info); ReadNet(g_info);
-    g_powerT = g_netT = Now();
+    ReadPower(g_info);
+    g_powerT = Now();
     Take();
 }
 void Poll() {
@@ -199,9 +199,14 @@ void Poll() {
     if (const int m = (int)(time(nullptr) / 60); m != minute) { minute = m; Dirty(); }
     const Info was = g_info;
     if (Sec(g_powerT) >= 1.f) { g_powerT = Now(); ReadPower(g_info); }
-    if (Sec(g_netT) >= 2.f) { g_netT = Now(); ReadNet(g_info); }
     if (!(was == g_info)) Dirty();
     Take();
+}
+Info Net() { static Info net; ReadNet(net); return net; }
+void TakeNet(const Info &net) {
+    const Info was = g_info;
+    g_info.wifi = net.wifi; g_info.cable = net.cable; g_info.linked = net.linked; g_info.plane = net.plane;
+    if (!(was == g_info)) Dirty();
 }
 bool Busy() {
     for (auto &r : g_rails) if (r.t && Sec(r.t) < 0.75f) return true;

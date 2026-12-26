@@ -138,17 +138,16 @@ void Stop() {
 }
 void Poll() {
 #ifndef RYZ_HOST
-    static u64 at = 0;
     ryazhenka::haptics::tick();
-    const u64 now = armGetSystemTick();
-    if (at && armTicksToNs(now - at) < 2'000'000'000ull) return;
-    at = now;
-    const auto s = ryazhenka::hand::load("sdmc:/config/ryazhahand/");
+#endif
+}
+#ifndef RYZ_HOST
+void Take(const ryazhenka::hand::Settings &s) {
     g_all = s.sound;
     for (int i = 0; i < Kinds; i++) g_allow[i] = i <= Btn ? s.navigation : i == Back ? s.back : i == Edge || i == Wall || i == Bad ? s.wall : s.enter;
     ryazhenka::haptics::configure(s.vibration, s.buttons, s.touch);
-#endif
 }
+#endif
 void Play(S s) {
     if (s < 0 || s >= Kinds) return;
     static u64 told = 0;                      /* a pressed button and the question it opens are one sound; so are a result and its message */

@@ -6,7 +6,11 @@
  */
 #include "base.hpp"
 #include "emblem_stage.hpp"
+#include <atomic>
+#include <deque>
+#include <mutex>
 #include <string>
+#include <vector>
 
 namespace emblem {
 using kit::G;
@@ -133,36 +137,116 @@ u32 Bytes() {
     return n;
 }
 
+namespace {
+/* ---- getting ready ---- a thread reads the files and works out the shapes: one of them takes 10 to 50 ms, and the program has only just come to
+ * the screen. Between two frames they are only handed to the video chip */
+enum Kind : u8 { K_Tile, K_Shape, K_Part };   /* a file of a tile, the shapes of an own icon, a part of one (ryz_brand.cpp) */
+struct Step { Kind kind; int at, size; };
+struct Made { Step s; std::vector<u8> px; };  /* no dots — the file is not right, or there is nothing to be made */
+
+std::vector<Step> Steps() {
+    std::vector<Step> v;
+    for (int e = 1; e < (int)kOwn; e++) if (g_there[e]) for (int i = 0; i < kSizes; i++) v.push_back({ K_Tile, e, i });
+    for (int i = 0; i < (int)E::Count - (int)kOwn; i++) v.push_back({ K_Shape, i, 0 });
+    for (int i = 0; i < OwnFiles(); i++) v.push_back({ K_Part, i, 0 });
+    return v;
+}
+/* any thread */
+void Cook(const Step &s, std::vector<u8> &px) {
+    if (s.kind == K_Part) { OwnRead(s.at, px); return; }
+    if (s.kind == K_Tile) {
+        const std::string file = File(s.at, s.size);
+        int w = 0, h = 0;
+        if (kit::Decode(base::ReadFile(file.c_str()), px, w, h) && w == kSides[s.size] && h == w) return;
+        base::Log("tiles: %s is not right (%d x %d)", file.c_str(), w, h);
+        px.clear();
+        return;
+    }
+    const E e = (E)((int)kOwn + s.at);
+    const int n = OwnShapes(e);
+    if (!n) return;
+    px.assign((size_t)kCell * kCell * 4, 0);
+    for (int k = 0; k < n; k++) for (int y = 0; y < kCell; y++) for (int x = 0; x < kCell; x++)
+        px[((size_t)y * kCell + x) * 4 + k] = (u8)lrintf(255.f * C01(0.5f - OwnField(e, k, { x + 0.5f, y + 0.5f }) / (2 * kRange)));
+}
+int Hand(int side, const std::vector<u8> &px) { const int id = gfx::PoolCreate(side, side); if (id >= 0) gfx::UpdateRgba(id, px.data()); return id; }
+/* outside of a frame */
+void Take(const Made &m) {
+    const int at = m.s.at;
+    if (m.s.kind == K_Part) OwnTake(at, m.px);
+    else if (m.s.kind == K_Shape) { g_drawn[at] = true; g_fields[at] = m.px.empty() ? -1 : Hand(kCell, m.px); }
+    else if (m.px.empty()) g_there[at] = false;                           /* the sign stays */
+    else if (g_there[at]) { g_pic[at][m.s.size] = Hand(kSides[m.s.size], m.px); g_read[at] = (u8)(m.s.size + 1); }
+}
+
+std::vector<Step> g_steps;
+bool g_begun = false;
+size_t g_next = 0;                            /* without the thread: the one to be made now */
+#ifndef RYZ_HOST
+Thread g_th;
+bool g_open = false;
+std::mutex g_mx;
+std::deque<Made> g_made;
+std::atomic<bool> g_run{ true }, g_cooks{ false };
+void Worker(void *) {
+    for (const Step &s : g_steps) {
+        if (!g_run) break;
+        Made m{ s, {} };
+        Cook(s, m.px);
+        std::lock_guard<std::mutex> l(g_mx);
+        g_made.push_back(std::move(m));
+    }
+    g_cooks = false;
+}
+void Begin() {
+    g_cooks = true;
+    if (R_FAILED(threadCreate(&g_th, Worker, nullptr, nullptr, 0x20000, 0x2D, 1)) && R_FAILED(threadCreate(&g_th, Worker, nullptr, nullptr, 0x20000, 0x2D, -2))) return;
+    if (R_FAILED(threadStart(&g_th))) { threadClose(&g_th); return; }
+    g_open = true;
+}
+#endif
+}  // namespace
+
 bool Make() {
-    for (int e = 1; e < (int)kOwn; e++) while (g_there[e] && g_read[e] < kSizes) {
-        const int i = g_read[e]++, side = kSides[i];
-        std::vector<u8> px; int w = 0, h = 0;
-        g_pic[e][i] = -1;
-        if (!kit::Decode(base::ReadFile(File(e, i).c_str()), px, w, h) || w != side || h != side) {
-            base::Log("tiles: %s is not right (%d x %d)", File(e, i).c_str(), w, h);
-            g_there[e] = false;               /* the sign stays */
-            break;
+    if (g_all) return false;
+    if (!g_begun) {
+        g_begun = true; g_steps = Steps();
+#ifndef RYZ_HOST
+        Begin();
+#endif
+    }
+#ifndef RYZ_HOST
+    if (g_open) {
+        for (const u64 t = armGetSystemTick(); armTicksToNs(armGetSystemTick() - t) < 3'000'000;) {
+            const bool more = g_cooks;        /* asked before the look into the row: what came last is not left there */
+            Made m;
+            {
+                std::lock_guard<std::mutex> l(g_mx);
+                if (!g_made.empty()) { m = std::move(g_made.front()); g_made.pop_front(); }
+                else if (more) return true;
+                else { g_all = true; break; }
+            }
+            Take(m);
+            kit::Dirty();
         }
-        g_pic[e][i] = gfx::PoolCreate(side, side);
-        if (g_pic[e][i] >= 0) gfx::UpdateRgba(g_pic[e][i], px.data());
-        return true;
+        if (g_all) Stop();
+        return !g_all;
     }
-    for (int i = 0; i < (int)E::Count - (int)kOwn; i++) {
-        if (g_drawn[i]) continue;
-        const E e = (E)((int)kOwn + i);
-        const int n = OwnShapes(e);
-        g_drawn[i] = true; g_fields[i] = -1;
-        if (!n) continue;
-        std::vector<u8> px((size_t)kCell * kCell * 4, 0);
-        for (int k = 0; k < n; k++) for (int y = 0; y < kCell; y++) for (int x = 0; x < kCell; x++)
-            px[((size_t)y * kCell + x) * 4 + k] = (u8)lrintf(255.f * C01(0.5f - OwnField(e, k, { x + 0.5f, y + 0.5f }) / (2 * kRange)));
-        g_fields[i] = gfx::PoolCreate(kCell, kCell);
-        if (g_fields[i] >= 0) gfx::UpdateRgba(g_fields[i], px.data());
-        return true;
+#endif
+    while (g_next < g_steps.size()) {
+        Made m{ g_steps[g_next++], {} };
+        Cook(m.s, m.px);
+        Take(m);
+        if (!m.px.empty() || m.s.kind == K_Part) return true;
     }
-    if (OwnMake()) return true;
     g_all = true;
     return false;
+}
+void Stop() {
+#ifndef RYZ_HOST
+    g_run = false;
+    if (g_open) { threadWaitForExit(&g_th); threadClose(&g_th); g_open = false; }
+#endif
 }
 
 namespace {

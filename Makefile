@@ -22,7 +22,7 @@ DATA		:=	data
 INCLUDES	:=	include source/ryz
 APP_TITLE	:=	Ryazhenka Updater
 APP_AUTHOR	:=	Dimasick-git
-APP_VERSION :=	1.27.0
+APP_VERSION :=	1.27.1
 TARGET		:=	ryazhenka-updater
 
 ROMFS				:=	resources

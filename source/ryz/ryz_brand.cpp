@@ -115,18 +115,19 @@ const std::vector<P> &Atmos(int k) {
 
 const u32 kOwnBytes = Parts();
 
-bool OwnMake() {
-    for (int i = 0; i < Pics; i++) {
-        if (g_have[i]) continue;
-        const File &f = kFiles[i];
-        g_have[i] = true; g_pic[i] = -1;
-        const base::Blob b = base::ReadFile((std::string("romfs:/brand/") + f.name + ".png").c_str());
-        std::vector<u8> px; int w = 0, h = 0;
-        if (kit::Decode(b, px, w, h) && w == f.w && h == f.h) { g_pic[i] = gfx::PoolCreate(w, h); if (g_pic[i] >= 0) gfx::UpdateRgba(g_pic[i], px.data()); }
-        else base::Log("brand: no %s (%d bytes, %d x %d)", f.name, (int)b.size(), w, h);
-        return true;
-    }
-    return false;
+int OwnFiles() { return Pics; }
+void OwnRead(int i, std::vector<u8> &px) {
+    const File &f = kFiles[i];
+    const base::Blob b = base::ReadFile((std::string("romfs:/brand/") + f.name + ".png").c_str());
+    int w = 0, h = 0;
+    if (kit::Decode(b, px, w, h) && w == f.w && h == f.h) return;
+    base::Log("brand: no %s (%d bytes, %d x %d)", f.name, (int)b.size(), w, h);
+    px.clear();
+}
+void OwnTake(int i, const std::vector<u8> &px) {
+    g_have[i] = true;
+    g_pic[i] = px.empty() ? -1 : gfx::PoolCreate(kFiles[i].w, kFiles[i].h);
+    if (g_pic[i] >= 0) gfx::UpdateRgba(g_pic[i], px.data());
 }
 
 float OwnField(E e, int k, P p) {
